@@ -167,7 +167,7 @@ Beispiele:
                 line:     d.range.start.line + 1,
                 col:      d.range.start.character + 1,
                 severity: severityName(d.severity) as LineDiag['severity'],
-                message:  d.message,
+                message:  typeof d.message === 'string' ? d.message : d.message.value,
             }));
 
             // Cross-Module-Pass: nur wenn das Eingangs-Modul parsefähig war.
@@ -366,7 +366,7 @@ Beispiele:
                     for (const d of parseErrors) {
                         const line = d.range.start.line + 1;
                         const col = d.range.start.character + 1;
-                        console.error(`  ${line}:${col}  error    ${d.message}`);
+                        console.error(`  ${line}:${col}  error    ${typeof d.message === 'string' ? d.message : d.message.value}`);
                     }
                     // Batch nicht abbrechen — diese Datei zählt als Fehler.
                     throw new Error('parse-error');

@@ -17,7 +17,9 @@ interface SharedLike {
         LangiumDocuments: {
             getDocument(uri: URI): {
                 parseResult: { value: unknown };
-                diagnostics?: Diagnostic[];
+                diagnostics?: Array<Omit<Diagnostic, 'message'> & {
+                    message: string | { value: string };
+                }>;
             } | undefined;
         };
         DocumentBuilder: {
@@ -53,7 +55,11 @@ export async function runCheck(shared: SharedLike, uri: string): Promise<CheckRe
             passed: report.passed,
             total: report.total,
             durationMs: Math.round(jetzt() - t0),
-            diagnostics: document.diagnostics ?? [],
+            // LSP 3.18 erlaubt MarkupContent. Die Web-API liefert weiterhin Text.
+            diagnostics: document.diagnostics?.map(d => ({
+                ...d,
+                message: typeof d.message === 'string' ? d.message : d.message.value,
+            })) ?? [],
         };
     } catch (err) {
         return {

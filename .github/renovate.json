@@ -7,8 +7,10 @@
   "timezone": "Europe/Berlin",
   "gitAuthor": "devtank42 <261431074+devtank42@users.noreply.github.com>",
   "automerge": false,
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  },
   "labels": ["chore"],
   "prConcurrentLimit": 20,
   "prHourlyLimit": 0,

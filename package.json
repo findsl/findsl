@@ -33,6 +33,9 @@
     "dompurify": "3.4.13",
     "@codingame/monaco-vscode-api": {
       "dompurify": "3.4.13"
+    },
+    "langium-cli": {
+      "jsonschema": "1.4.1"
     }
   },
   "devDependencies": {
@@ -41,7 +44,7 @@
     "@types/markdown-it": "14.1.2",
     "@types/node": "24.13.2",
     "@types/pdfmake": "0.3.3",
-    "@vitest/coverage-v8": "4.1.8",
+    "@vitest/coverage-v8": "4.1.11",
     "esbuild": "0.28.1",
     "eslint": "10.4.1",
     "eslint-config-prettier": "10.1.8",

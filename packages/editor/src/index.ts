@@ -20,7 +20,7 @@
 
 import { MonacoVscodeApiWrapper } from 'monaco-languageclient/vscodeApiWrapper';
 import { EditorApp } from 'monaco-languageclient/editorApp';
-import { LanguageClientWrapper } from 'monaco-languageclient/lcwrapper';
+import { LanguageClientWrapper, LcWorker } from 'monaco-languageclient/lcwrapper';
 import { configureDefaultWorkerFactory } from 'monaco-languageclient/workerFactory';
 import type { MonacoLanguageClient } from 'monaco-languageclient';
 import { updateUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
@@ -257,8 +257,9 @@ export async function mountFindslEditor(
         languageId: LANGUAGE_ID,
         connection: {
             options: {
-                $type: 'WorkerConfig',
-                url: workerUrl,
+                $family: 'Worker',
+                realization: () => new LcWorker(),
+                workerUrl,
                 type: 'module',
                 workerName: 'findsl-language-server',
             },
@@ -400,7 +401,7 @@ export async function mountFindslEditor(
             lensRunByUri.delete(uri);
             runListeners.clear();
             changeListeners.clear();
-            await lcWrapper.dispose(true);
+            await lcWrapper.dispose();
             await editorApp.dispose();
             // dispose() ist hier synchron (void) — kein await.
             apiWrapper.dispose();

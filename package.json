@@ -33,6 +33,9 @@
     "dompurify": "3.4.13",
     "@codingame/monaco-vscode-api": {
       "dompurify": "3.4.13"
+    },
+    "langium-cli": {
+      "jsonschema": "1.4.1"
     }
   },
   "devDependencies": {
@@ -50,6 +53,6 @@
     "postject": "1.0.0-alpha.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.61.0",
-    "vitest": "4.1.8"
+    "vitest": "5.1.2"
   }
 }

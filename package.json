@@ -36,7 +36,14 @@
     },
     "langium-cli": {
       "jsonschema": "1.4.1"
-    }
+    },
+    "@codingame/monaco-vscode-katex-common": {
+      "katex": "0.19.1"
+    },
+    "speech-rule-engine": {
+      "@xmldom/xmldom": "0.9.12"
+    },
+    "minimatch@10": "11.0.20"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

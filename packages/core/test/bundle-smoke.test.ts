@@ -48,6 +48,14 @@ describe('Bundle-Smoke (CI-Gate)', () => {
         expect(fs.statSync(extensionBundle).size).toBeGreaterThan(500);
     });
 
+    it('VSIX ohne node_modules enthält den Sprachclient', () => {
+        // Im Entwicklungsverzeichnis würde Node ein fehlendes Paket über
+        // die Workspaces auflösen. Das Release wird mit --no-dependencies gebaut.
+        const src = fs.readFileSync(extensionBundle, 'utf-8');
+        expect(src).toMatch(/require\(["']vscode["']\)/);
+        expect(src).not.toMatch(/require\(["']vscode-languageclient(?:\/|["'])/);
+    });
+
     it('Language-Server-Bundle lädt ALLE Module ohne Crash', () => {
         const requireCjs = createRequire(import.meta.url);
         let loadError: Error | undefined;
@@ -116,6 +124,20 @@ describe('CLI-Bundle-Smoke (self-contained)', () => {
             path.join(repoRoot, 'examples', 'kst', 'kst.test.findsl'),
         ]);
         expect(out).toContain('bestanden');
+    });
+
+    it('meldet beim Test einer gültigen Einzelfunktion nur das Testergebnis', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'findsl-cli-'));
+        try {
+            const file = path.join(dir, 'demo.findsl');
+            fs.writeFileSync(file, 'fn Verdopple(x: Ganzzahl): Ganzzahl = x + x\n'
+                + 'prüfe "Demo" { testfall "Sechs" { Verdopple(3) == 6 } }\n');
+            const out = ex(['test', file]);
+            expect(out).toContain('1/1 bestanden');
+            expect(out).not.toContain('Ambiguous Alternatives');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     // Issue #207: kaputte Eingabe muss kontrolliert mit Exit 1 + Diagnose

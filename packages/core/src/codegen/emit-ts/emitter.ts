@@ -555,12 +555,16 @@ function importHeader(
     code: string,
     m: IrModule | IrTestModule,
     extraImports: ReadonlyArray<string> = [],
+    testImport?: (pfad: string) => string,
 ): string[] {
+    // Die CLI kennt den tatsächlichen Ausgabeort der Spec. Alle anderen
+    // Aufrufer erzeugen Tests und Module im selben Verzeichnisbaum.
+    const specifier = (pfad: string) => testImport ? tsString(testImport(pfad)) : `'${pfad}'`;
     const pkg = m.javaPackage;
     const used = RUNTIME_SYMBOLS.filter((s) => new RegExp(`\\b${s}\\b`).test(code));
     const lines: string[] = [...extraImports];
     if (used.length > 0) {
-        lines.push(`import { ${used.join(', ')} } from '${relRuntimeImport(pkg)}';`);
+        lines.push(`import { ${used.join(', ')} } from ${specifier(relRuntimeImport(pkg))};`);
     }
     const owners = new Set<string>();
     collectOwners(m, owners);
@@ -573,7 +577,7 @@ function importHeader(
     for (const owner of [...owners].sort()) {
         const ownerPkg = pkgOf.has(owner) ? pkgOf.get(owner) : pkg;
         lines.push(`import * as ${owner} from `
-            + `'${relModuleImport(pkg, ownerPkg, owner)}';`);
+            + `${specifier(relModuleImport(pkg, ownerPkg, owner))};`);
     }
     return lines;
 }
@@ -707,7 +711,10 @@ function emitTestCase(c: IrTestCase, indent: string, cross: Cross): string {
  * deterministisch). `prüfe` → `describe`, `testfall` → `it`; das SUT wird
  * per Namespace-Import (`import * as <SUT>`) eingebunden.
  */
-export function emitTsTestModule(m: IrTestModule): TsModuleFile {
+export function emitTsTestModule(
+    m: IrTestModule,
+    testImport?: (pfad: string) => string,
+): TsModuleFile {
     const cross = buildFieldToClass(m.composedModules);
 
     const suites = m.suites.map((s) => {
@@ -719,6 +726,7 @@ export function emitTsTestModule(m: IrTestModule): TsModuleFile {
     const header = importHeader(
         body, m,
         ["import { describe, it, expect } from 'vitest';"],
+        testImport,
     );
     const code = [
         ...header,

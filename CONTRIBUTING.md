@@ -43,8 +43,7 @@ Maßgeblich ist `CLAUDE.md` (Projektkontext) und `SPEC.md`
   synchron bleiben (maschinell geprüft via
   `packages/core/test/grammar-spec-coupling.test.ts`).
 - Vor jeder Sprach-/Provider-Änderung:
-  `npm run langium:generate && npm run build && npm run bundle &&
-  npm test` (alle Tests grün, Bundle-Smoke 4/4, keine Regression).
+  `npm ci && npm run check` (inklusive Web- und Editor-Builds).
 
 ## Quelltext-Header
 

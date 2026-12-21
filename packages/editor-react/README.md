@@ -10,14 +10,20 @@ und bietet eine Ref-API für `check()`/`generate()`.
 
 ## Installation
 
+Die folgenden Befehle gelten für die veröffentlichte Version **1.2.0**.
+Der Entwicklungsstand im Monorepo verwendet bereits Monaco 41.0.0 und
+`monaco-languageclient` 11.1.0. Bei anderen Versionen zuerst die passenden
+Abhängigkeiten mit `npm view @findsl/editor@<version> peerDependencies` prüfen.
+
 `react` und (über `@findsl/editor`) der Monaco-Stack sind **`peerDependencies`**:
 
 ```bash
-npm i @findsl/editor-react @findsl/editor @findsl/web react react-dom \
-  monaco-languageclient \
-  @codingame/monaco-vscode-api@41.0.0 \
-  @codingame/monaco-vscode-editor-api@41.0.0 \
-  @codingame/monaco-vscode-configuration-service-override@41.0.0
+npm install -D @codingame/esbuild-import-meta-url-plugin@1.0.3
+npm i @findsl/editor-react@1.2.0 @findsl/editor@1.2.0 @findsl/web@1.2.0 react@19 react-dom@19 \
+  monaco-languageclient@10.7.0 \
+  @codingame/monaco-vscode-api@25.1.2 \
+  @codingame/monaco-vscode-editor-api@25.1.2 \
+  @codingame/monaco-vscode-configuration-service-override@25.1.2
 ```
 
 Worker hosten (wie `@findsl/editor`): `findsl-editor-copy-worker` als

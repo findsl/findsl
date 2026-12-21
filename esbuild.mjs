@@ -11,8 +11,8 @@
  * lädt; das Projekt ist ESM. `@findsl/core` wird über die `source`-
  * Export-Condition direkt aus dem TypeScript-Quelltext gebündelt
  * (kein vorheriges `tsc` nötig → der Bundle-Smoke-Test bleibt
- * tsc-unabhängig). `vscode`/`vscode-languageclient` sind Host-Module
- * und bleiben extern.
+ * tsc-unabhängig). Nur `vscode` ist ein Host-Modul
+ * und bleibt extern.
  */
 
 import * as esbuild from 'esbuild';
@@ -75,7 +75,7 @@ const common = {
     sourcemap:  !isProd,
     minify:     isProd,
     conditions: ['source'],
-    external:   ['vscode', 'vscode-languageclient'],
+    external:   ['vscode'],
     logLevel:   'info',
 };
 

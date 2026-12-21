@@ -22,8 +22,11 @@ export function emitJsModule(m: IrModule): TsModuleFile {
 }
 
 /** Rendert ein `IrTestModule` zu einer `*.test.js`-Vitest-Spec (Strip). */
-export function emitJsTestModule(m: IrTestModule): TsModuleFile {
-    const ts = emitTsTestModule(m);
+export function emitJsTestModule(
+    m: IrTestModule,
+    testImport?: (pfad: string) => string,
+): TsModuleFile {
+    const ts = emitTsTestModule(m, testImport);
     return { fileName: tsNameToJs(ts.fileName), code: tsZuJs(ts.code) };
 }
 

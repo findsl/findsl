@@ -123,6 +123,27 @@ describe('TS/JS-Codegen-Differential-Gate (Issue #100/#101)', () => {
     });
 
     describe.each(TARGETS)('Target $lang ($note)', ({ lang, tsc }) => {
+        it.skipIf(!cliBuilt)('Vitest findet Runtime und Modul bei getrenntem --test-out', () => {
+            const root = makeTmp(lang);
+            try {
+                const out = join(root, 'src', 'generated');
+                const tests = join(root, 'test', 'generated');
+                expectSpawnOk(spawnSync('node', [
+                    CLI, 'codegen', join(REPO_ROOT, 'examples', 'kst'),
+                    '-l', lang, '-o', out, '-t', tests,
+                ], { encoding: 'utf-8', timeout: FIVE_MIN }), 'codegen --test-out');
+                expect(existsSync(join(tests, `KstTest.test.${lang}`))).toBe(true);
+                const vt = spawnSync('node', [
+                    VITEST_BIN, 'run', '--root', root, '--no-color',
+                ], { encoding: 'utf-8', timeout: FIVE_MIN });
+                expectSpawnOk(vt, 'Vitest --test-out');
+                const passed = vt.stdout.match(/\bTests\s+(\d+)\s+passed/);
+                expect(Number(passed?.[1])).toBeGreaterThanOrEqual(23);
+            } finally {
+                rmSync(root, { recursive: true, force: true });
+            }
+        }, FIVE_MIN);
+
         describe.each(MODULES)('Modul $dir ($note)', ({ dir, minTests }) => {
             // Ein Codegen-Lauf je (Target, Modul), geteilt von AK1 + AK2/3.
             let gen = '';

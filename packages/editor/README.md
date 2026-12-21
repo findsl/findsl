@@ -10,19 +10,25 @@ ausführen", Gutter-Play-Pfeilen — plus `check()`/`generate()`.
 
 ## Installation
 
+Die folgenden Befehle gelten für die veröffentlichte Version **1.2.0**.
+Der Entwicklungsstand im Monorepo verwendet bereits Monaco 41.0.0 und
+`monaco-languageclient` 11.1.0. Bei anderen Versionen zuerst die passenden
+Abhängigkeiten mit `npm view @findsl/editor@<version> peerDependencies` prüfen.
+
 `@findsl/editor` hält den (versionssensiblen) Monaco-Stack als
 **`peerDependencies`** — der Konsument installiert ihn, damit genau **eine**
 `@codingame/*`-Instanz existiert (sonst Service-Init-Deadlock):
 
 ```bash
-npm i @findsl/editor @findsl/web \
-  monaco-languageclient \
-  @codingame/monaco-vscode-api@41.0.0 \
-  @codingame/monaco-vscode-editor-api@41.0.0 \
-  @codingame/monaco-vscode-configuration-service-override@41.0.0
+npm install -D @codingame/esbuild-import-meta-url-plugin@1.0.3
+npm i @findsl/editor@1.2.0 @findsl/web@1.2.0 \
+  monaco-languageclient@10.7.0 \
+  @codingame/monaco-vscode-api@25.1.2 \
+  @codingame/monaco-vscode-editor-api@25.1.2 \
+  @codingame/monaco-vscode-configuration-service-override@25.1.2
 ```
 
-Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `41.0.0`) —
+Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `25.1.2`) —
 Minor-Drift zwischen `-api` und `-editor-api` ist eine bekannte Bruchquelle.
 
 ## Worker hosten

@@ -33,6 +33,9 @@
     "dompurify": "3.4.13",
     "@codingame/monaco-vscode-api": {
       "dompurify": "3.4.13"
+    },
+    "langium-cli": {
+      "jsonschema": "1.4.1"
     }
   },
   "devDependencies": {

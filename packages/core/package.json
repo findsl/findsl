@@ -31,6 +31,7 @@
     "markdown-it": "14.3.3",
     "mathjax-full": "3.2.2",
     "pdfmake": "0.3.10",
+    "typescript": "6.0.3",
     "vscode-languageserver": "9.0.1"
   },
   "devDependencies": {

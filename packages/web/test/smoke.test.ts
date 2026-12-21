@@ -51,6 +51,24 @@ describe('@findsl/web — Worker-API (Node-Smoke)', () => {
         expect(r.cases[0].status).toBe('pass');
     });
 
+    it('liefert LSP-Markup-Diagnosen als Text an die Web-API', async () => {
+        const { shared, uri } = await setup();
+        const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(uri))!;
+        const pos = { line: 0, character: 0 };
+        doc.diagnostics = [{
+            range: { start: pos, end: pos },
+            message: { kind: 'markdown', value: 'Hinweis' },
+        }];
+        // Das vorbereitete Dokument hat die Validierung bereits durchlaufen.
+        const result = await runCheck({
+            workspace: {
+                LangiumDocuments: shared.workspace.LangiumDocuments,
+                DocumentBuilder: { build: async () => {} },
+            },
+        }, uri);
+        expect(result.diagnostics?.[0].message).toBe('Hinweis');
+    });
+
     const targets: Target[] = ['java', 'ts', 'js', 'pap', 'markdown', 'html', 'pdf'];
     it.each(targets)('findsl/generate %s liefert ein Artefakt', async (target) => {
         const { shared, uri } = await setup();

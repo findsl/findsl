@@ -12,7 +12,7 @@
 
 import { startLanguageServer } from 'langium/lsp';
 import { NodeFileSystem } from 'langium/node';
-import { createConnection, ProposedFeatures } from 'vscode-languageserver/node.js';
+import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { createFindslServices } from '@findsl/core/language/findsl-module.js';
 import { registerSelectionRangeHandler } from '@findsl/core/language/findsl-selection-range.js';
 import { registerLinkedEditingRangeHandler } from '@findsl/core/language/findsl-linked-editing.js';

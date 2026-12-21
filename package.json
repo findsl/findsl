@@ -30,9 +30,12 @@
     "version:check": "node scripts/sync-version.mjs --check"
   },
   "overrides": {
-    "dompurify": "3.4.12",
+    "dompurify": "3.4.13",
     "@codingame/monaco-vscode-api": {
-      "dompurify": "3.4.12"
+      "dompurify": "3.4.13"
+    },
+    "langium-cli": {
+      "jsonschema": "1.4.1"
     }
   },
   "devDependencies": {
@@ -41,15 +44,15 @@
     "@types/markdown-it": "14.1.2",
     "@types/node": "24.13.3",
     "@types/pdfmake": "0.3.3",
-    "@vitest/coverage-v8": "4.1.10",
+    "@vitest/coverage-v8": "4.1.11",
     "esbuild": "0.28.1",
     "eslint": "10.7.0",
     "eslint-config-prettier": "10.1.8",
     "globals": "17.7.0",
-    "mermaid": "11.16.0",
+    "mermaid": "11.16.1",
     "postject": "1.0.0-alpha.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.64.0",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   }
 }

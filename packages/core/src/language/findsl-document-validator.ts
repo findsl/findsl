@@ -31,7 +31,7 @@ export class FindslDocumentValidator extends DefaultDocumentValidator {
         // Nur die NEU hinzugefuegten Lexer-Diagnosen umschreiben.
         for (let i = before; i < diagnostics.length; i++) {
             const d = diagnostics[i];
-            const m = /unexpected character:\s*->([\s\S]?)<-/.exec(d.message);
+            const m = /unexpected character:\s*->([\s\S]?)<-/.exec(typeof d.message === 'string' ? d.message : d.message.value);
             if (!m) continue;
             const ch = m[1];
             diagnostics[i] = {

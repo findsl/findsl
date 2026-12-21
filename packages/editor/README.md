@@ -17,12 +17,12 @@ ausführen", Gutter-Play-Pfeilen — plus `check()`/`generate()`.
 ```bash
 npm i @findsl/editor @findsl/web \
   monaco-languageclient \
-  @codingame/monaco-vscode-api@25.1.2 \
-  @codingame/monaco-vscode-editor-api@25.1.2 \
-  @codingame/monaco-vscode-configuration-service-override@25.1.2
+  @codingame/monaco-vscode-api@41.0.0 \
+  @codingame/monaco-vscode-editor-api@41.0.0 \
+  @codingame/monaco-vscode-configuration-service-override@41.0.0
 ```
 
-Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `25.1.2`) —
+Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `41.0.0`) —
 Minor-Drift zwischen `-api` und `-editor-api` ist eine bekannte Bruchquelle.
 
 ## Worker hosten

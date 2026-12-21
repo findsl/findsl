@@ -15,9 +15,9 @@ und bietet eine Ref-API für `check()`/`generate()`.
 ```bash
 npm i @findsl/editor-react @findsl/editor @findsl/web react react-dom \
   monaco-languageclient \
-  @codingame/monaco-vscode-api@25.1.2 \
-  @codingame/monaco-vscode-editor-api@25.1.2 \
-  @codingame/monaco-vscode-configuration-service-override@25.1.2
+  @codingame/monaco-vscode-api@41.0.0 \
+  @codingame/monaco-vscode-editor-api@41.0.0 \
+  @codingame/monaco-vscode-configuration-service-override@41.0.0
 ```
 
 Worker hosten (wie `@findsl/editor`): `findsl-editor-copy-worker` als

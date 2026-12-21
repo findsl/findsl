@@ -4,12 +4,9 @@
  * TypeScript-String ein, das der PAP-HTML-Emitter inline in die erzeugte
  * HTML schreibt — damit die Audit-HTML ohne Internet/CDN rendert.
  *
- * Warum re-bündeln statt `dist/mermaid.min.js` direkt zu nehmen: die
- * gelieferte `mermaid.min.js` exponiert KEIN sauberes Browser-Global
- * (`(__esbuild_esm_mermaid_nm||={}).mermaid = …`, kein `window.mermaid`).
- * Wir bündeln daher mermaids ESM-Entry mit dem projekteigenen esbuild zu
- * einem IIFE mit festem Global-Namen `mermaidBundle` (dynamische Chunk-
- * Importe werden inline gezogen → eine Datei).
+ * Der Paket-Einstieg enthält statisch auflösbare Modulpfade. Der fertige
+ * Browser-Build von Mermaid 13 berechnet Chunk-URLs erst zur Laufzeit.
+ * esbuild bündelt den Paket-Einstieg als IIFE mit dem Global mermaidBundle.
  *
  * Ergebnis: `packages/core/src/papgen/mermaid-asset.generated.ts`.
  * Wird vor `tsc` ausgeführt (siehe `npm run build`); Datei steht in
@@ -24,7 +21,7 @@ import * as esbuild from 'esbuild';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const mermaidPkg = path.join(repoRoot, 'node_modules', 'mermaid');
-const entry = path.join(mermaidPkg, 'dist', 'mermaid.esm.min.mjs');
+const entry = fileURLToPath(import.meta.resolve('mermaid'));
 const outFile = path.join(
     repoRoot, 'packages', 'core', 'src', 'papgen', 'mermaid-asset.generated.ts',
 );

@@ -115,7 +115,7 @@ export async function findFinFiles(root: string): Promise<string[]> {
  * toleriert (Datei wird mit dem geparsten Teil aufgenommen).
  */
 export async function buildDocModel(files: ReadonlyArray<string>): Promise<DocModel> {
-    const services = createFindslServices(NodeFileSystem).Findsl;
+    const services = createFindslServices(NodeFileSystem, 'production').Findsl;
     const modules: ModuleDoc[] = [];
     const absFiles = files.map((f) => path.resolve(f));
     const base = commonBase(absFiles);

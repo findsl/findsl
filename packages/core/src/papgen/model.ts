@@ -575,7 +575,7 @@ export async function buildPapModel(
     files: ReadonlyArray<string>,
     opts: { detail: Detail; params?: ParamMode; publicOnly?: boolean },
 ): Promise<PapModul[]> {
-    const services = createFindslServices(NodeFileSystem).Findsl;
+    const services = createFindslServices(NodeFileSystem, 'production').Findsl;
     const absFiles = files.map((f) => path.resolve(f));
     const base = commonBase(absFiles);
     const out: PapModul[] = [];

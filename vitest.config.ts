@@ -1,6 +1,7 @@
 // Copyright (C) 2026 devtank42 GmbH
 // SPDX-License-Identifier: EUPL-1.2
 
+import { fileURLToPath } from 'node:url';
 import { defineConfig, configDefaults } from 'vitest/config';
 
 /**
@@ -21,6 +22,11 @@ import { defineConfig, configDefaults } from 'vitest/config';
  */
 export default defineConfig({
     test: {
+        // Der React-Test mockt den Editor. Sein Import muss auch vor dem
+        // ersten separaten Build des Editor-Pakets auflösbar sein.
+        alias: {
+            '@findsl/editor': fileURLToPath(new URL('./packages/editor/src/index.ts', import.meta.url)),
+        },
         exclude: [...configDefaults.exclude, '**/.claude/**'],
         coverage: {
             provider: 'v8',

@@ -4,18 +4,21 @@
 
 ### Voraussetzungen
 
-- Node.js ≥ 20.10 (Langium-4-Pflicht), npm ≥ 10.2.3
-- TypeScript ≥ 5.8 (Langium-4-Pflicht; Projekt nutzt ~5.9)
+- Empfohlen für den Build ist Node.js 26 mit npm wie in der CI.
+- TypeScript wird über das Lockfile installiert.
 
-Keine JVM, kein JDK, kein separater Runtime.
+Der TypeScript-Build läuft ohne JDK. Für die Java-Prüfung wird ein JDK benötigt.
 
 ### Standard-Workflow
+
+Für einen frischen Checkout genügen `npm ci` und `npm run check`.
+Die einzelnen Schritte und weitere Befehle stehen unten.
 
 ```bash
 # Alles vom Repo-Root (npm-Workspaces) — KEIN `cd findsl-ts` mehr.
 
 # Initial: Abhängigkeiten installieren (verlinkt @findsl/core|lsp|cli)
-npm install
+npm ci
 
 # Bei Grammatik-Änderungen: Parser, AST, TextMate neu generieren
 npm run langium:generate            # = npm -w @findsl/core run langium:generate
@@ -24,7 +27,10 @@ npm run langium:generate            # = npm -w @findsl/core run langium:generate
 npm run build
 
 # Volle Test-Suite (vitest, inkl. Bundle-Smoke)
-npm test                            # 706 Tests grün
+npm run build:editors               # Web → Editor → React
+npm run lint
+npm run bundle
+npm test
 
 # CLI ausprobieren — parse/test/docgen nehmen JE BELIEBIG VIELE Ziele:
 #   Datei | Verzeichnis (rekursiv) | Glob-Muster (shell- ODER in-process
@@ -38,7 +44,7 @@ node packages/cli/out/main.js test 'examples/**/*.test.findsl'                # 
 node packages/cli/out/main.js test examples/kst/kst.test.findsl  # Einzeldatei
 # VS-Code-Extension-Bundles + self-contained CLI-Bundle bauen:
 npm run bundle                      # → apps/vscode/out/{extension,language}/main.cjs
-                                    #   + packages/cli/dist/findsl.cjs (+ data/)
+                                    #   + packages/cli/dist/findsl.cjs
 # Natives, Node-freies CLI-Binary (Host-Plattform):
 npm run binary                      # → packages/cli/dist/findsl  (Node-SEA + postject)
 npm run dist                        # build && bundle (Auslieferungsstand)

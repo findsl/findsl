@@ -16,16 +16,20 @@ Vollständige Sprachreferenz: [`SPEC.md`](SPEC.md).
 
 ## Editoren & Installation
 
-Sprachunterstützung (Highlighting, Completion, Hover, Diagnostics,
-`prüfe`-CodeLens, Doku-Generierung) gibt es für **zwei Editoren** über
-**denselben** LSP-Server. Bis zur Marktplatz-Veröffentlichung aus dem Quellcode
-(Repo-Root einmalig `npm install`):
+Die [Installationsanleitung](docs/install.md) beschreibt die veröffentlichten
+Pakete für VS Code und die Kommandozeile. Zum Bauen aus dem Quellcode wird
+Node.js 26 wie in der CI empfohlen. Alle Befehle im Projektstamm ausführen.
 
-**VS Code / VSCodium** (`apps/vscode`) — [Details auf findsl.org](https://findsl.org/werkzeuge/vscode/)
+**VS Code / VSCodium** (`apps/vscode`) · [Funktionen](https://findsl.org/werkzeuge/vscode/)
 
 ```bash
-npm run bundle   # Extension-Bundle bauen, dann im Extension-Host starten
+npm ci
+npm run dist
 ```
+
+Das Projekt in VS Code öffnen und den Extension Host mit F5 starten.
+In `examples/kst/kst.test.findsl` einen Prüfblock über die Schaltfläche
+oberhalb von `prüfe` ausführen.
 
 **JetBrains-IDEs** (`apps/intellij`, via [LSP4IJ](https://github.com/redhat-developer/lsp4ij)) — [Details auf findsl.org](https://findsl.org/werkzeuge/intellij/)
 
@@ -39,8 +43,9 @@ Build-/Sandbox-Details: [`apps/intellij/README.md`](apps/intellij/README.md).
 ## Build & Beispiele
 
 ```bash
-npm install && npm run build && npm test   # vom Repo-Root
-npm run bundle                             # eigenständige CLI (findsl.cjs)
+npm ci                                    # bei einem frischen Checkout
+npm run check                             # Parser, Build, Editoren, Lint, Bundles und Tests
+node packages/cli/dist/findsl.cjs test examples
 npm run binary                             # natives, Node-freies findsl-Binary
 ```
 

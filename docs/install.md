@@ -7,7 +7,7 @@ Anwendungsfall passende.
 
 | Variante | Zielgruppe | Bezugsquelle |
 |---|---|---|
-| **VS Code Extension** | Steuerberater\:innen, Anwender\:innen | [VS Marketplace](https://marketplace.visualstudio.com/items?itemName=devtank42.findsl) / [Open VSX](https://open-vsx.org/extension/devtank42/findsl) |
+| **VS Code Extension** | Steuerberater\:innen, Anwender\:innen | [GitHub Releases](https://github.com/findsl/findsl/releases) / [Open VSX](https://open-vsx.org/extension/devtank42/findsl) |
 | **Natives CLI-Binary** | Kommandozeilen-Nutzung, CI-Skripte | [GitHub Releases](https://github.com/findsl/findsl/releases) |
 | **npm-Pakete** | Entwickler\:innen, eigene Tooling-Pipelines | `npm install @findsl/cli` |
 
@@ -22,16 +22,25 @@ Anwendungsfall passende.
 
 ## VS Code Extension
 
-**Empfohlener Weg für die meisten Nutzer.**
+Die Erweiterung `devtank42.findsl` enthält den Sprachserver. Ein separates CLI
+ist für den Editorbetrieb optional.
 
-1. VS Code öffnen → Extensions (`Ctrl+Shift+X` / `Cmd+Shift+X`)
-2. Suche: `FinDSL` (Publisher: `devtank42`)
-3. „Install"
+> **Version 1.2.0** enthält keinen Sprachclient. Bei dieser Version fehlen
+> trotz erfolgreicher Installation die Sprachfunktionen. Verwende bis zum
+> Update die [CLI](#npm-paket) oder den [Entwicklungsstart](../README.md#editoren--installation).
 
-Alternativ über Open VSX (z. B. in VSCodium, Cursor):
-`code --install-extension devtank42.findsl`
+1. Die VSIX-Datei von [GitHub Releases](https://github.com/findsl/findsl/releases)
+   herunterladen und im Downloadverzeichnis installieren. Dabei `<version>`
+   durch die gewünschte Versionsnummer ersetzen.
+   ```bash
+   code --install-extension findsl-<version>.vsix
+   ```
+2. Eine Testdatei wie [kst.test.findsl](../examples/kst/kst.test.findsl)
+   zusammen mit dem zugehörigen Modul öffnen.
+3. Über einem `prüfe`-Block die Tests starten und das Ergebnis kontrollieren.
 
-Die Extension bringt den FinDSL-Sprachserver mit — kein separates CLI nötig.
+In Editoren mit [Open VSX](https://open-vsx.org/extension/devtank42/findsl)
+kannst du direkt nach `devtank42.findsl` suchen.
 
 ---
 
@@ -129,7 +138,7 @@ sich damit unabhängig prüfen.
 
 ## npm-Paket
 
-Für Entwickler\:innen mit Node-Toolchain.
+Für die npm-CLI ist Node.js ab 22.12.0 erforderlich.
 
 ```bash
 # Global als CLI

@@ -142,7 +142,7 @@ Beispiele:
   $ findsl parse 'examples/**/*.findsl'        Glob-Muster (quoten!)
   $ findsl parse examples/kst examples/gewst   mehrere Ziele`)
     .action(async (ziele: string[], options: { verbose?: boolean }) => {
-        const services = createFindslServices(NodeFileSystem).Findsl;
+        const services = createFindslServices(NodeFileSystem, 'production').Findsl;
         const { files, missing } = await resolveTargets(ziele);
         for (const m of missing) {
             console.error(`✗ Kein Treffer / keine Datei: ${m}`);
@@ -331,7 +331,7 @@ Beispiele:
             console.error(`✗ Unbekannter --reporter „${options.reporter}" — erlaubt: human | teamcity.`);
             process.exit(2);
         }
-        const services = createFindslServices(NodeFileSystem).Findsl;
+        const services = createFindslServices(NodeFileSystem, 'production').Findsl;
         const { files, missing } = await resolveTargets(ziele);
         for (const m of missing) {
             console.error(`✗ Kein Treffer / keine Datei: ${m}`);
@@ -551,7 +551,7 @@ program
     .option('-l, --lang <sprache>', 'Zielsprache (java|ts|js)', 'java')
     .option('-o, --out <verzeichnis>', 'Ausgabeverzeichnis (Hauptklassen)', 'out/java')
     .option('-t, --test-out <verzeichnis>',
-        'Ausgabeverzeichnis für generierte JUnit-Tests aus prüfe-Blöcken '
+        'Ausgabeverzeichnis für JUnit- oder Vitest-Tests aus *.test.findsl '
         + '(Standard: --out — wie src/test/java vs. src/main/java)')
     .addHelpText('after', `
 Beispiele:
@@ -598,7 +598,7 @@ Beispiele:
         const { collectImportBindings } = await import(
             '@findsl/core/language/import-path.js');
 
-        const services = createFindslServices(NodeFileSystem).Findsl;
+        const services = createFindslServices(NodeFileSystem, 'production').Findsl;
         const { files } = await resolveTargets([baseDir]);
         if (files.length === 0) {
             console.error(`✗ Keine .findsl-Dateien unter ${disp(baseDir)} gefunden.`);
@@ -902,6 +902,8 @@ Beispiele:
                 }
             }
 
+            const paket = tm.javaPackage?.split('.') ?? [];
+            const targetDir = path.join(testOutDir, ...paket);
             let testFileName: string;
             let testCode: string;
             try {
@@ -911,7 +913,19 @@ Beispiele:
                     imports: [...byPath.values()],
                 });
                 if (lang === 'ts' || lang === 'js') {
-                    const f = lang === 'js' ? emitJsTestModule(ir) : emitTsTestModule(ir);
+                    // Die Emitter liefern Pfade relativ zum Paket im Hauptbaum.
+                    // Nur lokale Importe umrechnen, Vitest bleibt ein Paketimport.
+                    const testImport = (pfad: string): string => {
+                        const ziel = path.resolve(outDir, ...paket, pfad);
+                        const relativ = path.relative(targetDir, ziel);
+                        if (path.isAbsolute(relativ)) {
+                            throw new Error('Tests und Module müssen auf demselben Laufwerk liegen.');
+                        }
+                        const esm = relativ.split(path.sep).join('/');
+                        return esm.startsWith('../') ? esm : './' + esm;
+                    };
+                    const emit = lang === 'js' ? emitJsTestModule : emitTsTestModule;
+                    const f = emit(ir, testOutDir === outDir ? undefined : testImport);
                     testFileName = f.fileName;
                     testCode = f.code;
                 } else {
@@ -924,9 +938,6 @@ Beispiele:
                 failures++;
                 continue;
             }
-            const targetDir = tm.javaPackage === undefined
-                ? testOutDir
-                : path.join(testOutDir, ...tm.javaPackage.split('.'));
             await fs.mkdir(targetDir, { recursive: true });
             const target = path.join(targetDir, testFileName);
             await fs.writeFile(target, testCode, 'utf-8');

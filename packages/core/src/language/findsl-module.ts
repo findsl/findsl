@@ -16,7 +16,7 @@ import {
     createDefaultModule,
     createDefaultSharedModule,
 } from 'langium/lsp';
-import { FindslGeneratedModule, FindslGeneratedSharedModule } from './generated/module.js';
+import { FindslGeneratedModule, FindslGeneratedSharedModule, FindslLanguageMetaData } from './generated/module.js';
 import { FindslValidator, registerValidationChecks } from './findsl-validator.js';
 import { FindslHoverProvider } from './findsl-hover.js';
 import { FindslDefinitionProvider } from './findsl-definition.js';
@@ -120,7 +120,10 @@ export const FindslSharedModule: Module<LangiumSharedServices, PartialLangiumSha
  * Erzeugt die kompletten Langium- und FinDSL-spezifischen Services
  * und registriert die Validation-Checks.
  */
-export function createFindslServices(context: DefaultSharedModuleContext): {
+export function createFindslServices(
+    context: DefaultSharedModuleContext,
+    mode: 'development' | 'production' = FindslLanguageMetaData.mode,
+): {
     shared: LangiumSharedServices;
     Findsl: FindslServices;
 } {
@@ -133,6 +136,9 @@ export function createFindslServices(context: DefaultSharedModuleContext): {
         createDefaultModule({ shared }),
         FindslGeneratedModule,
         FindslModule,
+        // Langium trennt interne Grammatikdiagnosen von Eingabefehlern.
+        // Die CLI benötigt keine Debug-Ausgabe der Grammatikprüfung.
+        { LanguageMetaData: () => ({ ...FindslLanguageMetaData, mode }) },
     );
     shared.ServiceRegistry.register(Findsl);
     registerValidationChecks(Findsl);

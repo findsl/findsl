@@ -2,7 +2,13 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
-*Letzte Aktualisierung: 2026-06-09 — **LSP: Linked Editing Range (#21).**
+**2026-12-21 · Installation und Codegenerierung** — Das VSIX bündelt den
+Sprachclient. `npm run check` baut die Web- und Editor-Pakete vor den Tests.
+Die CLI verwendet Langiums Produktionsmodus und berechnet bei getrenntem
+`--test-out` die relativen Vitest-Importe für TypeScript und JavaScript
+vom tatsächlichen Testverzeichnis aus.
+
+*2026-06-09 — **LSP: Linked Editing Range (#21).**
 Neuer `FindslLinkedEditingRangeProvider` (`packages/core/src/language/
 findsl-linked-editing.ts`): steht der Cursor auf einem User-Bezeichner,
 liefert `textDocument/linkedEditingRange` die Range-Gruppe aller Vorkommen

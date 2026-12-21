@@ -29,6 +29,10 @@ entgegenstehen — § 69b UrhG bei Angestellten beachten).
 Maßgeblich ist `CLAUDE.md` (Projektkontext) und `SPEC.md`
 (Sprachreferenz). Kurzfassung:
 
+- Die Build- und Watch-Skripte verwenden TypeScript 7 über den npm-Alias
+  `typescript7`. Für `typescript-eslint` und die Compiler-API im Web-Bundle
+  (`packages/web/src/strip-browser.ts`) bleibt `typescript` auf Version 6.
+  Verwende zum Bauen die npm-Skripte, damit der richtige Compiler läuft.
 - **TypeScript strict**, 4 Leerzeichen Einrückung, ESM (`.js`-Endung in
   Importen trotz `.ts`-Quellen).
 - Deutsche Bezeichner, wo sinnvoll (Konsistenz mit der DSL); englische

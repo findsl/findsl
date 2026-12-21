@@ -23,7 +23,7 @@
     "bin"
   ],
   "scripts": {
-    "build:editor": "tsc -p tsconfig.json"
+    "build:editor": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
   },
   "peerDependencies": {
     "@codingame/monaco-vscode-api": "41.0.0",

@@ -22,7 +22,7 @@
     "dist"
   ],
   "scripts": {
-    "build:web": "tsc -p tsconfig.check.json && node esbuild.web.mjs && tsc -p tsconfig.json"
+    "build:web": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.check.json && node esbuild.web.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@findsl/core": "1.2.0"

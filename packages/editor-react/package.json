@@ -20,7 +20,7 @@
     "dist"
   ],
   "scripts": {
-    "build:editor-react": "tsc -p tsconfig.json"
+    "build:editor-react": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
   },
   "peerDependencies": {
     "@findsl/editor": "1.2.0",

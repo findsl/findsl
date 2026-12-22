@@ -23,10 +23,7 @@
 import katex from 'katex';
 import type { MarkdownIt, StateInline, StateBlock } from 'markdown-it';
 
-// `texToPlain` lebt unter `language/`, damit auch der LSP-Hover-Renderer
-// es nutzen kann (Issue #65 Phase C). Re-Export hier, damit bestehende
-// docgen-Konsumenten (pdf.ts) unverändert importieren können.
-export { texToPlain } from '../language/tex-to-plain.js';
+export { texToPlain } from './tex-to-plain.js';
 
 const DOLLAR = 0x24; // '$'
 

@@ -74,7 +74,7 @@ import { findMethodDef, paramNamesFromSignature } from './findsl-method-defs.js'
 import { infer } from './findsl-inference.js';
 import { buildLocalScope, inferChainPrefix } from './findsl-local-scope.js';
 import { collectExpressionTypes, type Type, type ImportResolver } from './findsl-types.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 /** Signatur eines aufrufbaren Symbols: Parameter-/Feld-Namen (für die
  *  Namens-Hints an positionalen Argumenten). Einheiten kommen aus dem

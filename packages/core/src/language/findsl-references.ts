@@ -34,7 +34,7 @@ import {
     type Program,
 } from './generated/ast.js';
 import { resolveTargetForIdToken } from './findsl-definition.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 export class FindslReferencesProvider implements ReferencesProvider {
 

@@ -30,7 +30,7 @@ import {
     type CodeLensParams,
     Range,
 } from 'vscode-languageserver';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 import { isPruefeDecl, type Program } from './generated/ast.js';
 
 /**

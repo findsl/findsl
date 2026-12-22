@@ -53,7 +53,7 @@ import {
     type WennExpr,
 } from '../language/generated/ast.js';
 import { commonBase, displayId, isInternalName } from '../language/import-path.js';
-import { parseQuelleRefs } from '../docgen/quelle.js';
+import { parseQuelleRefs } from '../language/quelle.js';
 import { parseDocTags, stripDocMarkers } from '../language/doc-tags.js';
 import { texToPlain } from '../language/tex-to-plain.js';
 

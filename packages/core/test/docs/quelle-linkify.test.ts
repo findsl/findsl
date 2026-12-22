@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { linkifyQuelleProsa } from '../../src/docgen/quelle.js';
+import { linkifyQuelleProsa } from '../../src/language/quelle.js';
 
 const KSTG23 = 'https://www.gesetze-im-internet.de/kstg_1977/__23.html';
 const ESTG32A = 'https://www.gesetze-im-internet.de/estg/__32a.html';

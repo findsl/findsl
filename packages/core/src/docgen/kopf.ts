@@ -35,7 +35,7 @@
 
 import * as fs from 'node:fs/promises';
 import type { DocModel } from './model.js';
-import { linkifyQuelleProsa } from './quelle.js';
+import { linkifyQuelleProsa } from '../language/quelle.js';
 
 export interface DocKopf {
     /** Deckblatt-Überschrift (Front-Matter `name`/`titel` oder abgeleitet). */

@@ -55,7 +55,7 @@ import {
     BUILTIN_PRIMITIVE_TYPES,
     BUILTIN_ENUM_DEFS,
 } from './findsl-stdlib.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 const BUILTIN_PRIMITIVES = new Set<string>(BUILTIN_PRIMITIVE_TYPES);
 const BUILTIN_ENUM_NAMES = new Set<string>(BUILTIN_ENUM_DEFS.map((e) => e.name));

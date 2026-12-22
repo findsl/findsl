@@ -79,6 +79,9 @@ jobs:
       - name: Lint (ESLint Flat-Config)
         run: npm run lint
 
+      - name: Zyklische Importe (Issue #99)
+        run: npm run check:cycles
+
       - name: Bundle
         run: npm run bundle
 

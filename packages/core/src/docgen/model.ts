@@ -27,7 +27,7 @@ import {
 } from '../language/generated/ast.js';
 import { collectAbbruchSites, type AbbruchSite } from '../language/findsl-abbruch-sites.js';
 import { commonBase, displayId, isInternalName } from '../language/import-path.js';
-import { parseQuelleRefs, linkifyQuelleProsa, type QuelleRef } from './quelle.js';
+import { parseQuelleRefs, linkifyQuelleProsa, type QuelleRef } from '../language/quelle.js';
 import {
     parseDocTags,
     stripDocMarkers,

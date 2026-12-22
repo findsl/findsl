@@ -9,7 +9,7 @@ import { buildDocModel, findFinFiles } from '../../src/docgen/model.js';
 import { renderMarkdown } from '../../src/docgen/markdown.js';
 import { renderHtml } from '../../src/docgen/html.js';
 import { buildPdfDoc } from '../../src/docgen/pdf.js';
-import { ensureMathJax } from '../../src/docgen/math.js';
+import { ensureMathJax } from '../../src/language/math.js';
 import type { DocModel } from '../../src/docgen/model.js';
 
 const SRC = `--

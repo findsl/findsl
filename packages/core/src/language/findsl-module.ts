@@ -9,7 +9,6 @@
 import { type Module, inject } from 'langium';
 import {
     type DefaultSharedModuleContext,
-    type LangiumServices,
     type LangiumSharedServices,
     type PartialLangiumServices,
     type PartialLangiumSharedServices,
@@ -17,7 +16,7 @@ import {
     createDefaultSharedModule,
 } from 'langium/lsp';
 import { FindslGeneratedModule, FindslGeneratedSharedModule, FindslLanguageMetaData } from './generated/module.js';
-import { FindslValidator, registerValidationChecks } from './findsl-validator.js';
+import { registerValidationChecks } from './findsl-validator.js';
 import { FindslHoverProvider } from './findsl-hover.js';
 import { FindslDefinitionProvider } from './findsl-definition.js';
 import { FindslTypeDefinitionProvider } from './findsl-type-definition.js';
@@ -28,7 +27,6 @@ import { FindslCodeLensProvider, registerCodeLensRefreshTrigger } from './findsl
 import { FindslSignatureHelpProvider } from './findsl-signature-help.js';
 import { FindslDocumentLinkProvider } from './findsl-document-link.js';
 import { FindslFormatter } from './findsl-formatter.js';
-import { FindslExecuteCommandHandler } from './findsl-commands.js';
 import { FindslReferencesProvider } from './findsl-references.js';
 import { FindslRenameProvider } from './findsl-rename.js';
 import { FindslDocumentHighlightProvider } from './findsl-highlight.js';
@@ -42,29 +40,9 @@ import { FindslTokenBuilder } from './findsl-token-builder.js';
 import { FindslDocumentValidator } from './findsl-document-validator.js';
 import { FindslLanguageServer } from './findsl-language-server.js';
 import { FindslLinkedEditingRangeProvider } from './findsl-linked-editing.js';
+import type { FindslAddedServices, FindslServices } from './findsl-services.js';
 
-/**
- * Sprach-spezifische Service-Erweiterungen für FinDSL.
- * Hier kommen Type-Checker, Scope-Provider, Code-Action-Provider etc. hin.
- */
-export type FindslAddedServices = {
-    validation: {
-        FindslValidator: FindslValidator;
-    };
-    lsp: {
-        // Langium kennt keinen SelectionRange-Service-Slot (#19) → FinDSL-eigen.
-        SelectionRangeProvider: FindslSelectionRangeProvider;
-        // Langium kennt keinen LinkedEditingRange-Service-Slot (#21) → FinDSL-eigen.
-        // Der Connection-Handler wird in den Entry-Points via
-        // registerLinkedEditingRangeHandler verdrahtet.
-        LinkedEditingRangeProvider: FindslLinkedEditingRangeProvider;
-    };
-};
-
-/**
- * Vereinigung der Standard-Langium-Services mit unseren FinDSL-Erweiterungen.
- */
-export type FindslServices = LangiumServices & FindslAddedServices;
+export type { FindslAddedServices, FindslServices } from './findsl-services.js';
 
 /**
  * Konkrete DI-Bindings für FinDSL-Services.
@@ -74,7 +52,6 @@ export const FindslModule: Module<FindslServices, PartialLangiumServices & Finds
         TokenBuilder: () => new FindslTokenBuilder(),
     },
     validation: {
-        FindslValidator: (services) => new FindslValidator(services),
         DocumentValidator: (services) => new FindslDocumentValidator(services),
     },
     lsp: {
@@ -112,17 +89,18 @@ export const FindslSharedModule: Module<LangiumSharedServices, PartialLangiumSha
         // blendet VS Code den „Organize Imports"-Command für .findsl aus (#90).
         LanguageServer: (services) => new FindslLanguageServer(services),
         WorkspaceSymbolProvider: (services) => new FindslWorkspaceSymbolProvider(services),
-        ExecuteCommandHandler: (services) => new FindslExecuteCommandHandler(services),
     },
 };
 
 /**
  * Erzeugt die kompletten Langium- und FinDSL-spezifischen Services
- * und registriert die Validation-Checks.
+ * und registriert die Validation-Checks. Ein Sprachserver nimmt
+ * `createFindslServerServices` (`server/`), das die Kommandos ergänzt.
  */
 export function createFindslServices(
     context: DefaultSharedModuleContext,
     mode: 'development' | 'production' = FindslLanguageMetaData.mode,
+    sharedExtension: Module<LangiumSharedServices, PartialLangiumSharedServices> = {},
 ): {
     shared: LangiumSharedServices;
     Findsl: FindslServices;
@@ -131,6 +109,7 @@ export function createFindslServices(
         createDefaultSharedModule(context),
         FindslGeneratedSharedModule,
         FindslSharedModule,
+        sharedExtension,
     );
     const Findsl = inject(
         createDefaultModule({ shared }),

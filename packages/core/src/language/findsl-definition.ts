@@ -54,7 +54,7 @@ import {
     type Type,
 } from './findsl-types.js';
 import { buildLocalScope, inferChainPrefix } from './findsl-local-scope.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 export class FindslDefinitionProvider implements DefinitionProvider {
 

@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { parseSource } from '../helpers/parse.js';
-import { renderDoku } from '../../src/language/findsl-commands.js';
+import { renderDoku } from '../../src/server/findsl-commands.js';
 
 const SOURCE = [
     '--',

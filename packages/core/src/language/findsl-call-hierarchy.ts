@@ -52,7 +52,7 @@ import {
     findNameRange,
     resolveTargetForIdToken,
 } from './findsl-definition.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 /** Wird in `CallHierarchyItem.data` mitgeführt, um die Decl wiederzufinden. */
 interface ItemData {

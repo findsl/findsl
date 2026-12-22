@@ -52,7 +52,7 @@ import {
     type Type,
     type TypeContext,
     type TypeEnv,
-} from './findsl-types.js';
+} from './type-model.js';
 
 /**
  * Prüft `expr` gegen einen erwarteten Typ. Number-Literale im Geld-Kontext

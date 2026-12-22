@@ -41,7 +41,7 @@ import type {
 import type { DocModel, DeclDoc } from './model.js';
 import { groupDecls } from './markdown.js';
 import { tokenizeFindsl, type TokenKind } from './findsl-tokens.js';
-import { installMathRules, ensureMathJax, texToSvg, texToPlain } from './math.js';
+import { installMathRules, ensureMathJax, texToSvg, texToPlain } from '../language/math.js';
 import type { DocKopf } from './kopf.js';
 
 export interface PdfOptions {

@@ -9,8 +9,8 @@ import { EmptyFileSystem, URI } from 'langium';
 import { withTimeLimit } from '../interpret/interpreter.js';
 import { runSinglePruefe, type PruefeReport } from '../interpret/pruefe.js';
 import type { PruefeJob } from '../interpret/pruefe-job.js';
-import { createFindslServices } from './findsl-module.js';
-import type { Program } from './generated/ast.js';
+import { createFindslServices } from '../language/findsl-module.js';
+import type { Program } from '../language/generated/ast.js';
 
 export async function executePruefeJob(job: PruefeJob): Promise<PruefeReport> {
     const { shared } = createFindslServices(EmptyFileSystem, 'production');

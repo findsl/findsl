@@ -7,13 +7,8 @@
  * Modul-Hierarchie sind die Helper hier zentralisiert, damit
  * `findsl-types.ts` unter dem 1000-Zeilen-Limit bleibt (Issue #72).
  *
- * Architektur-Notiz (zyklische Importe):
- *  - findsl-inference → findsl-method-inference (Listen-/Skalar-/Text-Disp.)
- *  - findsl-inference → findsl-type-check (`checkAgainstAnnotation`)
- *  - findsl-method-inference → findsl-inference (`infer`)
- *  - findsl-type-check → findsl-inference (Helper)
- *  Alle Zyklen verlaufen ausschließlich über Funktions-Körper, NIE über
- *  Modul-Initialisierung — ESM-konform.
+ * Den Check-Pfad ruft dieses Modul über `ctx.check` auf, nicht per Import:
+ * `findsl-type-check` importiert seinerseits die Helfer hier (#99).
  */
 
 import type { AstNode } from 'langium';
@@ -67,7 +62,6 @@ import {
     type ListMethodCallOp,
 } from './findsl-method-inference.js';
 import { closestName } from './closest-name.js';
-import { checkAgainstAnnotation } from './findsl-type-check.js';
 import {
     GELD_PRECISION,
     TDezimal,
@@ -93,7 +87,7 @@ import {
     type Type,
     type TypeContext,
     type TypeEnv,
-} from './findsl-types.js';
+} from './type-model.js';
 
 /**
  * Infer-Pfad: liefert den Typ eines Ausdrucks bottom-up. Bei Inferenz-Fehlern
@@ -212,7 +206,7 @@ function inferImpl(expr: Expr, env: TypeEnv, ctx: TypeContext, report: Reporter)
         // Begründung muss `Text` sein (SPEC § 4.19). checkAgainstAnnotation
         // erzwingt das und löst nebenbei die String-Interpolations-Slot-
         // Checks aus. `abbruch` selbst hat den Bottom-Typ `never`.
-        if (expr.grund) checkAgainstAnnotation(expr.grund, TText, env, ctx, report);
+        if (expr.grund) ctx.check(expr.grund, TText, env, ctx, report);
         return TNever;
     }
 
@@ -300,12 +294,12 @@ export function inferBlockExpr(
 ): Type {
     for (const stmt of stmts) {
         if (isAusgabeStmt(stmt)) {
-            if (stmt.text) checkAgainstAnnotation(stmt.text, TText, blockEnv, ctx, report);
+            if (stmt.text) ctx.check(stmt.text, TText, blockEnv, ctx, report);
             continue;
         }
         if (!isLetStmt(stmt)) continue;
         const valueT = stmt.type
-            ? checkAgainstAnnotation(stmt.value, resolveTypeAnnotation(stmt.type, ctx), blockEnv, ctx, report)
+            ? ctx.check(stmt.value, resolveTypeAnnotation(stmt.type, ctx), blockEnv, ctx, report)
             : infer(stmt.value, blockEnv, ctx, report);
         blockEnv.define(stmt.name, valueT);
     }
@@ -524,7 +518,7 @@ function inferBinary(
             // Bidirektional: rechter Operand erbt den Nicht-Null-Typ als
             // Erwartung, damit nackte Literale (`oder 0`) ihren Geld-Tag aus
             // dem Kontext bekommen.
-            checkAgainstAnnotation(expr.right, l.inner, env, ctx, report);
+            ctx.check(expr.right, l.inner, env, ctx, report);
             return l.inner;
         }
         const r = infer(expr.right, env, ctx, report);
@@ -541,9 +535,9 @@ function inferBinary(
         // einen Geldwert verglichen übernimmt dessen Geldtyp — wie bei
         // Annotation/`oder`. Bewirkt korrekten Geld-Tag (und Inlay-Symbol).
         if (isGeld(l) && isNumberLiteral(expr.right)) {
-            checkAgainstAnnotation(expr.right, l, env, ctx, report);
+            ctx.check(expr.right, l, env, ctx, report);
         } else if (isGeld(r) && isNumberLiteral(expr.left)) {
-            checkAgainstAnnotation(expr.left, r, env, ctx, report);
+            ctx.check(expr.left, r, env, ctx, report);
         }
         if (l.kind === 'unknown' || r.kind === 'unknown') return TWahrheit;
         if (!comparable(l, r)) {
@@ -840,7 +834,7 @@ export function walkChain(
         if (isCall(op)) {
             current = applyCall(current, op.args, env, ctx, report, node);
         } else if (isIndex(op)) {
-            if (op.index) checkAgainstAnnotation(op.index, TGanzzahl, env, ctx, report);
+            if (op.index) ctx.check(op.index, TGanzzahl, env, ctx, report);
             if (current.kind === 'list') {
                 current = current.element;
             } else if (current.kind !== 'unknown') {
@@ -928,7 +922,7 @@ function applyCall(
         }
         if (paramIdx >= 0) bound.add(paramIdx);
         if (expected.kind !== 'unknown') {
-            checkAgainstAnnotation(arg.value, expected, env, ctx, report);
+            ctx.check(arg.value, expected, env, ctx, report);
         } else {
             infer(arg.value, env, ctx, report);
         }

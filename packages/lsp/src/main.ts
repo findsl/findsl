@@ -13,7 +13,7 @@
 import { startLanguageServer } from 'langium/lsp';
 import { NodeFileSystem } from 'langium/node';
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
-import { createFindslServices } from '@findsl/core/language/findsl-module.js';
+import { createFindslServerServices } from '@findsl/core/server/server-services.js';
 import { registerSelectionRangeHandler } from '@findsl/core/language/findsl-selection-range.js';
 import { registerLinkedEditingRangeHandler } from '@findsl/core/language/findsl-linked-editing.js';
 import { setHoverSvgFileWriter } from '@findsl/core/language/hover-svg-writer.js';
@@ -56,7 +56,7 @@ function startServer(): void {
     setPruefeRunner(runInChildProcess);
 
     const connection = createConnection(ProposedFeatures.all);
-    const { shared } = createFindslServices({ connection, ...NodeFileSystem });
+    const { shared } = createFindslServerServices({ connection, ...NodeFileSystem });
 
     // SelectionRange (#19): Langium verdrahtet `textDocument/selectionRange` nicht
     // — Handler zentral aus `@findsl/core` registrieren, VOR `startLanguageServer`

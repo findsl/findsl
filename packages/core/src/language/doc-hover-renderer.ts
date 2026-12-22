@@ -30,7 +30,7 @@
 
 import { parseDocTags, stripDocMarkers } from './doc-tags.js';
 import { texToPlain } from './tex-to-plain.js';
-import { ensureMathJax, texToSvg } from '../docgen/math.js';
+import { ensureMathJax, texToSvg } from './math.js';
 import type { HoverMathMode } from './client-math-mode.js';
 
 /**

@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ensureMathJax, texToSvg } from '../../src/docgen/math.js';
+import { ensureMathJax, texToSvg } from '../../src/language/math.js';
 import { svgToHoverFileUrl } from '../../src/language/hover-math-svg-file.js';
 
 describe('svgToHoverFileUrl (#250 file://-SVG für IntelliJ)', () => {

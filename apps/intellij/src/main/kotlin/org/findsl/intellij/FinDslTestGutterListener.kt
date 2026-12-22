@@ -11,25 +11,30 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
+import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.util.Alarm
+import com.redhat.devtools.lsp4ij.LSPFileSupport
 import com.redhat.devtools.lsp4ij.LSPIJUtils
-import com.redhat.devtools.lsp4ij.LanguageServerManager
 import com.redhat.devtools.lsp4ij.commands.CommandExecutor
 import com.redhat.devtools.lsp4ij.commands.LSPCommandContext
 import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.DocumentSymbol
 import org.eclipse.lsp4j.DocumentSymbolParams
-import org.eclipse.lsp4j.SymbolInformation
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.TextDocumentIdentifier
-import org.eclipse.lsp4j.jsonrpc.messages.Either
+import java.util.concurrent.CancellationException
 import javax.swing.Icon
 
 /**
@@ -51,77 +56,87 @@ class FinDslTestGutterListener : FileEditorManagerListener {
 
     override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
         if (!file.name.endsWith(SUFFIX)) return
-        val project = source.project
-        val editors = source.getEditors(file).filterIsInstance<TextEditor>().map { it.editor }
-        if (editors.isEmpty()) return
-
-        val uri = LSPIJUtils.toUriAsString(file)
-        // Asynchron: Server (bei Bedarf gestartet) → DocumentSymbols → auf dem EDT
-        // die Gutter-Icons setzen. Kein blockierendes Warten.
-        LanguageServerManager.getInstance(project)
-            .getLanguageServer(SERVER_ID)
-            .thenAccept { item ->
-                if (item == null) return@thenAccept
-                item.textDocumentService
-                    .documentSymbol(DocumentSymbolParams(TextDocumentIdentifier(uri)))
-                    .thenAccept { symbols ->
-                        if (symbols.isNullOrEmpty()) return@thenAccept
-                        ApplicationManager.getApplication().invokeLater {
-                            for (editor in editors) {
-                                if (!editor.isDisposed) renderTestGutters(project, editor, uri, symbols)
-                            }
-                        }
-                    }
-                    .exceptionally { ex ->
-                        LOG.warn("DocumentSymbols für Test-Gutter fehlgeschlagen ($uri)", ex)
-                        null
-                    }
-            }
-            .exceptionally { ex ->
-                LOG.warn("Language-Server für Test-Gutter nicht verfügbar", ex)
-                null
-            }
+        for (textEditor in source.getEditors(file).filterIsInstance<TextEditor>()) {
+            if (textEditor.getUserData(INSTALLED) == true) continue
+            textEditor.putUserData(INSTALLED, true)
+            install(source.project, file, textEditor)
+        }
     }
 
-    /**
-     * Setzt die Gutter-Icons: jeder `prüfe`-Block (Namespace, Reihenfolge =
-     * `pruefeIndex`) trägt seine `testfall`-Kinder (Method, Reihenfolge =
-     * `testfallIndex`). Index-Logik identisch zur VS-Code-Extension.
-     */
-    private fun renderTestGutters(
-        project: Project,
-        editor: Editor,
-        uri: String,
-        symbols: List<Either<SymbolInformation, DocumentSymbol>>,
-    ) {
+    private fun install(project: Project, file: VirtualFile, textEditor: TextEditor) {
+        val editor = textEditor.editor
         val document = editor.document
-        var pruefeIndex = 0
-        for (either in symbols) {
-            if (!either.isRight) continue
-            val pruefe = either.right
-            if (pruefe.kind != SymbolKind.Namespace) continue
-            val currentPruefe = pruefeIndex++
-            pruefe.children?.forEachIndexed { testfallIndex, testfall ->
-                if (testfall.kind != SymbolKind.Method) return@forEachIndexed
-                val line = testfall.selectionRange.start.line
-                if (line !in 0 until document.lineCount) return@forEachIndexed
-                val highlighter = editor.markupModel.addRangeHighlighter(
-                    document.getLineStartOffset(line),
-                    document.getLineEndOffset(line),
-                    HighlighterLayer.ADDITIONAL_SYNTAX,
-                    null,
-                    HighlighterTargetArea.EXACT_RANGE,
-                )
-                highlighter.gutterIconRenderer =
-                    TestfallGutterIconRenderer(project, uri, currentPruefe, testfallIndex, testfall.name)
+        val alarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, textEditor)
+        val markers = mutableListOf<RangeHighlighter>()
+        val uri = LSPIJUtils.toUriAsString(file)
+
+        fun refresh() {
+            if (project.isDisposed || editor.isDisposed || !file.isValid) return
+            val stamp = document.modificationStamp
+            val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(document) ?: return
+            // LSP4IJ synchronisiert zuerst die Datei mit dem Server (didOpen).
+            // Ein gestarteter Server allein kennt das Dokument noch nicht.
+            LSPFileSupport.getSupport(psiFile).documentSymbolSupport
+                .getDocumentSymbols(DocumentSymbolParams(TextDocumentIdentifier(uri)))
+                .whenComplete { symbols, error ->
+                    ApplicationManager.getApplication().invokeLater {
+                        if (project.isDisposed || editor.isDisposed || !file.isValid ||
+                            stamp != document.modificationStamp
+                        ) return@invokeLater
+                        if (error != null) {
+                            if (error !is CancellationException && error.cause !is CancellationException) {
+                                LOG.warn("DocumentSymbols für Test-Gutter fehlgeschlagen ($uri)", error)
+                            }
+                            return@invokeLater
+                        }
+                        markers.forEach { editor.markupModel.removeHighlighter(it) }
+                        markers.clear()
+                        for (test in testMarkers(symbols.orEmpty().map { it.documentSymbol }, document.lineCount)) {
+                            markers.add(addMarker(project, editor, uri, test))
+                        }
+                    }
+                }
+        }
+
+        document.addDocumentListener(object : DocumentListener {
+            override fun documentChanged(event: DocumentEvent) {
+                alarm.cancelAllRequests()
+                alarm.addRequest(::refresh, 200)
             }
+        }, textEditor)
+        alarm.addRequest(::refresh, 0)
+    }
+
+    private fun addMarker(project: Project, editor: Editor, uri: String, test: TestMarker): RangeHighlighter {
+        val document = editor.document
+        return editor.markupModel.addRangeHighlighter(
+            document.getLineStartOffset(test.line),
+            document.getLineEndOffset(test.line),
+            HighlighterLayer.ADDITIONAL_SYNTAX,
+            null,
+            HighlighterTargetArea.EXACT_RANGE,
+        ).apply {
+            gutterIconRenderer =
+                TestfallGutterIconRenderer(project, uri, test.pruefeIndex, test.testfallIndex, test.label)
         }
     }
 
     companion object {
         private val LOG = logger<FinDslTestGutterListener>()
+        private val INSTALLED = Key.create<Boolean>("findsl.testGutterInstalled")
         private const val SUFFIX = ".findsl"
-        private const val SERVER_ID = "findslLanguageServer"
+    }
+}
+
+internal data class TestMarker(val line: Int, val pruefeIndex: Int, val testfallIndex: Int, val label: String)
+
+/** Die Indizes beziehen sich auf die Reihenfolge im Server, auch bei ungültigen Zeilen. */
+internal fun testMarkers(symbols: List<DocumentSymbol>, lineCount: Int): List<TestMarker> = buildList {
+    symbols.filter { it.kind == SymbolKind.Namespace }.forEachIndexed { suite, block ->
+        block.children.orEmpty().filter { it.kind == SymbolKind.Method }.forEachIndexed { index, test ->
+            val line = test.selectionRange.start.line
+            if (line in 0 until lineCount) add(TestMarker(line, suite, index, test.name))
+        }
     }
 }
 

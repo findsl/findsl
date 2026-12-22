@@ -2,6 +2,18 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · CLI, Konstanten und Testlauf im Editor** — `parse` und `test`
+laden Importe mit `../`, solange sie im Projektverzeichnis bleiben. Das ist
+`--root`, sonst das Arbeitsverzeichnis oder das Verzeichnis des Ziels (#88).
+Symbolische Links werden vor dieser Prüfung aufgelöst (#105). Konstanten dürfen
+auf später deklarierte verweisen; Zyklen sind ein Fehler. `konst-order.ts` ist
+die gemeinsame Quelle für Typprüfung, Interpreter und Codegen (#91). `docgen`
+und `papgen` lehnen ungültige Optionswerte und Syntaxfehler ab, `docgen` meldet
+fehlende Ziele im Exit-Code (#92). Der Node-Sprachserver führt
+`prüfe`-Läufe in einem Kindprozess aus und beendet ihn bei Abbruch oder
+Zeitlimit (#89). Im Browser gilt nur das Zeitlimit. Der Testlauf im Editor meldet
+Fehler in importierten Modulen wie die CLI (#90).
+
 **2026-12-22 · Release-Workflow** — `release.yml` prüft und baut erst alles und
 veröffentlicht danach (#84). Der Prüfweg ist `ci.yml`, die jetzt auch das
 IntelliJ-Plugin testet und gegen 2024.2 und eine aktuelle IDE verifiziert (#85).

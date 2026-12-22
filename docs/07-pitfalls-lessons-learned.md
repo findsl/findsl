@@ -235,5 +235,11 @@ stabil. Funktionsparameter & einzeilige `datensatz` weiterhin nur ein
 Space (keine Spalten). Empirisch auf allen 17 Beispielen idempotent +
 formatiert valide verifiziert.
 
----
+**Kindprozess des Sprachservers: stdout gehört dem Report.** Der Node-Sprachserver startet sich für `prüfe`-Läufe selbst noch einmal
+(`packages/lsp/src/pruefe-process.ts`) und liest den Report als JSON von stdout.
+Chevrotain schreibt im Entwicklungsmodus Hinweise mit `console.log` nach stdout
+und macht das JSON damit unlesbar. Der Kindprozess nutzt deshalb den
+Produktionsmodus und lenkt `console.log` nach stderr um. Im SEA-Binary ist
+`process.argv[1]` keine Datei; ob ein SEA läuft, sagt nur `node:sea`.
 
+---

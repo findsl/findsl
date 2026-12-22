@@ -18,6 +18,8 @@ import { registerSelectionRangeHandler } from '@findsl/core/language/findsl-sele
 import { registerLinkedEditingRangeHandler } from '@findsl/core/language/findsl-linked-editing.js';
 import { setHoverSvgFileWriter } from '@findsl/core/language/hover-svg-writer.js';
 import { svgToHoverFileUrl } from '@findsl/core/language/hover-math-svg-file.js';
+import { setPruefeRunner } from '@findsl/core/interpret/pruefe-job.js';
+import { PRUEFE_FLAG, runAsChild, runInChildProcess } from './pruefe-process.js';
 
 // Robustheit: Ein langlaufender LSP-Server darf nicht an einer einzelnen
 // unbehandelten Promise-Rejection sterben. Konkreter Fall: Sendet der Server
@@ -35,20 +37,34 @@ process.on('uncaughtException', (err) => {
     console.error('[findsl-lsp] Unbehandelte Ausnahme (Server läuft weiter):', err);
 });
 
-// Node-Kontext (#250): den file://-SVG-Writer für Hover-Formeln registrieren.
-// Clients ohne data:-URL-Bild im Hover (IntelliJ/LSP4IJ) bekommen die Formel so
-// als SVG-Datei. Im Browser-LSP-Worker bleibt der Writer ungesetzt (data:-Pfad).
-setHoverSvgFileWriter(svgToHoverFileUrl);
+if (process.argv.includes(PRUEFE_FLAG)) {
+    runAsChild().catch((err: unknown) => {
+        console.error(err);
+        process.exitCode = 1;
+    });
+} else {
+    startServer();
+}
 
-const connection = createConnection(ProposedFeatures.all);
-const { shared } = createFindslServices({ connection, ...NodeFileSystem });
+function startServer(): void {
+    // Node-Kontext (#250): den file://-SVG-Writer für Hover-Formeln registrieren.
+    // Clients ohne data:-URL-Bild im Hover (IntelliJ/LSP4IJ) bekommen die Formel so
+    // als SVG-Datei. Im Browser-LSP-Worker bleibt der Writer ungesetzt (data:-Pfad).
+    setHoverSvgFileWriter(svgToHoverFileUrl);
 
-// SelectionRange (#19): Langium verdrahtet `textDocument/selectionRange` nicht
-// — Handler zentral aus `@findsl/core` registrieren, VOR `startLanguageServer`
-// (das ruft intern `connection.listen()`). Eine Quelle für Node + Web-Worker.
-registerSelectionRangeHandler(connection, shared);
+    // `prüfe`-Läufe dürfen die übrigen Anfragen nicht blockieren (#89).
+    setPruefeRunner(runInChildProcess);
 
-// Linked Editing (#21): Langium verdrahtet diesen Request nicht selbst.
-registerLinkedEditingRangeHandler(connection, shared);
+    const connection = createConnection(ProposedFeatures.all);
+    const { shared } = createFindslServices({ connection, ...NodeFileSystem });
 
-startLanguageServer(shared);
+    // SelectionRange (#19): Langium verdrahtet `textDocument/selectionRange` nicht
+    // — Handler zentral aus `@findsl/core` registrieren, VOR `startLanguageServer`
+    // (das ruft intern `connection.listen()`). Eine Quelle für Node + Web-Worker.
+    registerSelectionRangeHandler(connection, shared);
+
+    // Linked Editing (#21): Langium verdrahtet diesen Request nicht selbst.
+    registerLinkedEditingRangeHandler(connection, shared);
+
+    startLanguageServer(shared);
+}

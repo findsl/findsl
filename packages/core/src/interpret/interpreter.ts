@@ -247,7 +247,38 @@ function makeFunctionValue(decl: FunktionDecl, captured: Environment): FunctionV
 // Expression-Auswertung
 // ---------------------------------------------------------------------------
 
+/** Die Auswertung hat das mit `withTimeLimit` gesetzte Limit überschritten. */
+export class TimeLimitError extends InterpretError {}
+
+let limit: { readonly endsAt: number; readonly ms: number } | undefined;
+let steps = 0;
+
+/**
+ * Führt `fn` mit einem Zeitlimit aus. Der Interpreter rechnet synchron und
+ * ist von außen nicht unterbrechbar; er prüft das Limit deshalb selbst.
+ */
+export function withTimeLimit<T>(ms: number, fn: () => T): T {
+    const outer = limit;
+    limit = { endsAt: Date.now() + ms, ms };
+    try {
+        return fn();
+    } finally {
+        limit = outer;
+    }
+}
+
+export function timeLimitMessage(ms: number): string {
+    return `Zeitüberschreitung: Die Auswertung wurde nach ${ms / 1000} s abgebrochen.`;
+}
+
+function checkTimeLimit(): void {
+    if (limit && (++steps & 0x3ff) === 0 && Date.now() > limit.endsAt) {
+        throw new TimeLimitError(timeLimitMessage(limit.ms));
+    }
+}
+
 export function evalExpr(expr: Expr, env: Environment): Value {
+    checkTimeLimit();
     if (isNumberLiteral(expr)) return parseNumberLiteral(expr.value);
     if (isStringLiteral(expr)) return evalStringLiteral(expr.value, env);
     if (isBoolLiteral(expr))   return expr.value === 'wahr' ? WAHR : FALSCH;

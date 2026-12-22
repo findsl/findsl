@@ -13,11 +13,15 @@ import type { LangiumSharedServices } from 'langium/lsp';
 import { AbstractExecuteCommandHandler, type ExecuteCommandAcceptor } from 'langium/lsp';
 import {
     DiagnosticSeverity,
+    type CancellationToken,
     type Diagnostic,
     type Range,
 } from 'vscode-languageserver';
 import { isPruefeDecl, type Program, type PruefeDecl } from './generated/ast.js';
+import { withTimeLimit } from '../interpret/interpreter.js';
+import { getPruefeRunner, PRUEFE_TIMEOUT_DEFAULT_MS } from '../interpret/pruefe-job.js';
 import {
+    resolveWorkspaceModules,
     runSinglePruefe,
     type TestfallReport,
     type PruefeReport,
@@ -63,24 +67,28 @@ export class FindslExecuteCommandHandler extends AbstractExecuteCommandHandler {
     }
 
     registerCommands(accept: ExecuteCommandAcceptor): void {
-        accept(RUN_PRUEFE_COMMAND, (args) => this.runPruefe(args));
+        accept(RUN_PRUEFE_COMMAND, (args, token) => this.runPruefe(args, token));
         accept(GENERATE_DOKU_COMMAND, (args) => this.runDoku(args));
     }
 
     /**
-     * args = [documentUri: string, pruefeIndex: number, testfallIndex?: number].
+     * args = [documentUri: string, pruefeIndex: number, testfallIndex?: number,
+     * timeoutMs?: number].
      * Liefert den `PruefeReport` zurück (für programmatische Aufrufer/Tests)
      * und zeigt parallel eine Notification. Wenn `testfallIndex` angegeben
      * ist, wird nur dieser einzelne `testfall` ausgeführt (Issue #79-
      * Folge: einzelne Gutter-Play-Pfeile sollen nicht den ganzen Block
      * runnen).
      */
-    private runPruefe(args: unknown[]): PruefeReport | undefined {
+    private async runPruefe(
+        args: unknown[], token: CancellationToken,
+    ): Promise<PruefeReport | undefined> {
         const uri = argAsString(args?.[0]);
         const index = Number(args?.[1] ?? 0);
         const testfallIndex = args?.[2] === undefined || args?.[2] === null
             ? undefined
             : Number(args[2]);
+        const timeoutMs = Number(args?.[3]) > 0 ? Number(args[3]) : PRUEFE_TIMEOUT_DEFAULT_MS;
         const connection = this.shared.lsp.Connection;
 
         const documents = this.shared.workspace.LangiumDocuments;
@@ -100,7 +108,10 @@ export class FindslExecuteCommandHandler extends AbstractExecuteCommandHandler {
             if (p) workspace.push(p);
         }
 
-        const report = runSinglePruefe(workspace, entry, index, testfallIndex);
+        // Während eines ausgelagerten Laufs kann der Nutzer weitertippen.
+        const version = doc?.textDocument.version;
+        const report = await this.executePruefe(
+            workspace, entry, index, testfallIndex, timeoutMs, token);
 
         // Inline-Diagnosen pro fehlgeschlagenem testfall. publishDiagnostics
         // ersetzt PRO URI komplett — daher die aktuellen Validierungs-
@@ -111,10 +122,13 @@ export class FindslExecuteCommandHandler extends AbstractExecuteCommandHandler {
         const pruefeDecls = entry.decls.filter(isPruefeDecl);
         const testDiags = buildPruefeDiagnostics(pruefeDecls[index], report, testfallIndex);
         const base = (doc?.diagnostics ?? []) as Diagnostic[];
-        void connection?.sendDiagnostics({
-            uri,
-            diagnostics: [...base, ...testDiags],
-        });
+        // Nach einer Änderung passen die Positionen nicht mehr.
+        if (documents.getDocument(URI.parse(uri))?.textDocument.version === version) {
+            void connection?.sendDiagnostics({
+                uri,
+                diagnostics: [...base, ...testDiags],
+            });
+        }
 
         // WICHTIG: NICHT awaiten. `show*Message` sendet intern
         // `window/showMessageRequest` und löst erst auf, wenn der Nutzer
@@ -129,6 +143,25 @@ export class FindslExecuteCommandHandler extends AbstractExecuteCommandHandler {
             void connection?.window.showInformationMessage(message);
         }
         return report;
+    }
+
+    /** Lauf über den registrierten Runner (eigener Prozess), sonst direkt. */
+    private async executePruefe(
+        workspace: ReadonlyArray<Program>, entry: Program, pruefeIndex: number,
+        testfallIndex: number | undefined, timeoutMs: number, token: CancellationToken,
+    ): Promise<PruefeReport> {
+        const runner = getPruefeRunner();
+        if (!runner) {
+            return withTimeLimit(timeoutMs, () =>
+                runSinglePruefe(workspace, entry, pruefeIndex, testfallIndex));
+        }
+        const modules = resolveWorkspaceModules(workspace, entry);
+        if ('total' in modules) return modules;
+        const documents = modules.flatMap(({ program }) => {
+            const d = program.$document;
+            return d ? [{ uri: d.uri.toString(), text: d.textDocument.getText() }] : [];
+        });
+        return runner({ documents, pruefeIndex, testfallIndex, timeoutMs }, token);
     }
 
     /**

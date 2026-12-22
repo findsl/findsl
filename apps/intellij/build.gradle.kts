@@ -45,6 +45,10 @@ dependencies {
         bundledPlugin("org.jetbrains.plugins.textmate")
 
         testFramework(TestFrameworkType.Platform)
+
+        // Werkzeuge für `verifyPlugin` (CI, #85) und `signPlugin` (Release, #245).
+        pluginVerifier()
+        zipSigner()
     }
 
     // JUnit4 für reine Unit-Tests (z. B. BinaryPathResolverTest) — das
@@ -70,6 +74,20 @@ intellijPlatform {
             sinceBuild = providers.gradleProperty("pluginSinceBuild")
             // Offen nach oben (kein untilBuild) — wie LSP4IJ selbst.
             untilBuild = provider { null }
+        }
+    }
+    // `verifyPlugin`: älteste unterstützte und eine aktuelle IDE (#85). Ab
+    // 2025.3 gibt es IntelliJ IDEA nur noch als gemeinsame Ausgabe.
+    pluginVerification {
+        ides {
+            create(
+                IntelliJPlatformType.IntellijIdeaCommunity,
+                providers.gradleProperty("platformVersion").get(),
+            )
+            create(
+                IntelliJPlatformType.IntellijIdea,
+                providers.gradleProperty("verifyPlatformVersion").get(),
+            )
         }
     }
     // Signing/Publishing (#244). Werte aus Umgebungsvariablen (CI-Secrets) —

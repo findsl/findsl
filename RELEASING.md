@@ -104,30 +104,30 @@ git push origin v0.1.1
 ```
 
 Der Tag-Push triggert `.github/workflows/release.yml`. Der `prepare`-Job
-verweigert den Lauf, wenn Tag-Version ≠ `VERSION`-Datei — dann erst die
-beiden Stände in Sync bringen, neuen Tag setzen.
+verweigert den Lauf, wenn Tag-Version ≠ `VERSION`-Datei oder der Commit nicht
+auf `main` liegt — dann erst die Stände in Sync bringen, neuen Tag setzen.
 
 ### 4. Beobachten
 
-`Actions → Release → <commit>` — die Pflicht-Spuren `prepare`, `npm`,
-`binaries` und `release` müssen grün sein. `website-dispatch` (SPEC-Sync an
-findsl/website) hängt nur an `prepare` und feuert unabhängig.
+`Actions → Release → <commit>`. Der Workflow prüft und baut erst alles und
+veröffentlicht danach:
 
-**Teil-Entkopplung (Issue #175):** Der `release`-Job (GitHub-Release) läuft
-auch dann, wenn nur `vsix` scheitert — er erzeugt dann ein Release **ohne**
-`.vsix`, statt gar keines (`if: always() && npm + binaries == success`). Der
-`website-dispatch` ist ganz aus dem `release`-Job herausgelöst, damit ein
-VSIX-/Binary-Fehler den SPEC-Sync nicht mehr verhindert. **Pflicht bleiben
-npm + binaries**: scheitert eine davon, entsteht kein Release.
+1. `prepare`: Tag-Version, `VERSION`-Datei und Lage des Commits auf `main`.
+2. `verify` (derselbe Prüfweg wie die CI auf `main`, inkl. Java-Gate und
+   IntelliJ-Plugin), `vsix`, `binaries` und `intellij`.
+3. `npm`: veröffentlicht die sechs Pakete.
+4. `release`: GitHub-Release mit allen Artefakten.
+5. `publish-vscode`, `publish-intellij` und `website-dispatch`.
 
-Bei Fehlern in einer Pflicht-Spur (z. B. `npm` scheitert):
-- Spur einzeln nachfahren ist nicht vorgesehen (Lockstep-Annahme).
-- Den Release-Tag löschen (`git push origin :v0.1.1`, GH-Release manuell
-  entfernen), Ursache fixen, **neue Patch-Version** taggen.
+**Scheitert Schritt 1 oder 2**, ist nichts veröffentlicht. Ursache auf `main`
+beheben, Tag löschen (`git push origin :v0.1.1`) und auf dem neuen Commit
+erneut setzen. Die Version bleibt gleich.
 
-Scheitert **nur `vsix`**: Release + npm + SPEC-Sync sind ausgeliefert; nur das
-`.vsix` fehlt. vsix-Ursache fixen und mit dem nächsten Tag nachziehen — kein
-Tag-Reset nötig.
+**Scheitert Schritt 3 bis 5** an einem Konto, Token oder Netzfehler: Ursache
+beheben und in GitHub „Re-run failed jobs" wählen. Schon veröffentlichte
+npm-Pakete überspringt der Lauf. Ist dagegen eine Codeänderung nötig, eine
+**neue Patch-Version** taggen, denn npm-Versionen lassen sich nicht
+überschreiben.
 
 ## Dry-Run — Build-Pipeline ohne Veröffentlichung testen
 
@@ -135,8 +135,8 @@ Tag-Reset nötig.
 Actions → Release → Run workflow → dry_run: true
 ```
 
-Baut alle Artefakte, lädt sie als Workflow-Artefakte hoch, **veröffentlicht
-aber nichts**. Nutzt **keine** Secrets — geeignet, um die Pipeline ohne
+Durchläuft dieselben Prüfungen und Builds wie ein Release, lädt die Artefakte
+als Workflow-Artefakte hoch, **veröffentlicht aber nichts**. Nutzt **keine** Secrets — geeignet, um die Pipeline ohne
 Konten zu validieren.
 
 ## Java-Runtime-Embedding — wie es funktioniert

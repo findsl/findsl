@@ -2,6 +2,14 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · Release-Workflow** — `release.yml` prüft und baut erst alles und
+veröffentlicht danach (#84). Der Prüfweg ist `ci.yml`, die jetzt auch das
+IntelliJ-Plugin testet und gegen 2024.2 und eine aktuelle IDE verifiziert (#85).
+Ein Release ohne `.vsix` oder Plugin entsteht nicht mehr. Die macOS-Binaries
+entstehen auf `macos-26` und `macos-26-intel`; `scripts/check-binary.mjs`
+bricht bei falscher Architektur ab (#81). `macos-14` gibt es bei GitHub seit
+November 2026 nicht mehr.
+
 **2026-12-22 · Startpfeile im IntelliJ-Plugin** — Beim Öffnen einer Testdatei
 fehlten die Startpfeile gelegentlich, weil LSP4IJ die erste Anfrage abbrach.
 Das Plugin wiederholt sie jetzt. Nach Änderungen wartet es eine Sekunde, damit

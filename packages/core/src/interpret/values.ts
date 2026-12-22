@@ -169,6 +169,7 @@ export class RecordConstructorValue {
     constructor(
         readonly typeName: string,
         readonly decl: unknown,  // DatensatzDecl — vermeiden zyklischer Import
+        readonly captured: unknown, // Environment des deklarierenden Moduls
     ) {}
 }
 

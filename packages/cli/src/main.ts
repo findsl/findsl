@@ -28,7 +28,7 @@ import { loadModuleGraph, type ParseFile } from '@findsl/core/interpret/module-l
 import { asImportResolver, buildHeaderRegistry } from '@findsl/core/language/findsl-scope.js';
 import { typeCheckProgram } from '@findsl/core/language/findsl-types.js';
 import { type Program, isProgram } from '@findsl/core/language/generated/ast.js';
-import { AstUtils } from 'langium';
+import { AstUtils, type LangiumDocument } from 'langium';
 
 const program = new Command();
 
@@ -163,24 +163,8 @@ Beispiele:
                 [document], { validation: true },
             );
 
-            const singleDiags: LineDiag[] = (document.diagnostics ?? []).map((d) => ({
-                line:     d.range.start.line + 1,
-                col:      d.range.start.character + 1,
-                severity: severityName(d.severity) as LineDiag['severity'],
-                message:  typeof d.message === 'string' ? d.message : d.message.value,
-            }));
-
-            // Cross-Module-Pass: nur wenn das Eingangs-Modul parsefähig war.
-            // `isProgram` narrowt zugleich `value` (AstNode | undefined) auf
-            // Program — kein rohes Cast, das undefined durchreichen könnte.
-            const entry = document.parseResult.value;
-            const crossDiags = (document.parseResult.lexerErrors.length === 0
-                && document.parseResult.parserErrors.length === 0
-                && isProgram(entry))
-                ? await crossModuleDiagnostics(fullPath, entry, services)
-                : [];
-
-            const all = mergeDiagnostics(singleDiags, crossDiags);
+            const all = await collectDiagnostics(
+                fullPath, document, services, path.dirname(fullPath));
             const errors   = all.filter((d) => d.severity === 'error');
             const warnings = all.filter((d) => d.severity === 'warning');
             const infos    = all.filter((d) => d.severity === 'info' || d.severity === 'hint');
@@ -215,6 +199,36 @@ Beispiele:
     });
 
 /**
+ * Alle Diagnosen einer mit `validation: true` gebauten Datei: Validator plus
+ * Cross-Module-Pass. EINE Quelle für `parse` und `codegen`, damit `codegen`
+ * genau die Dateien ablehnt, für die `parse` Fehler meldet (#82).
+ */
+async function collectDiagnostics(
+    absFile: string,
+    document: LangiumDocument,
+    services: ReturnType<typeof createFindslServices>['Findsl'],
+    allowedRoot: string,
+): Promise<LineDiag[]> {
+    const singleDiags: LineDiag[] = (document.diagnostics ?? []).map((d) => ({
+        line:     d.range.start.line + 1,
+        col:      d.range.start.character + 1,
+        severity: severityName(d.severity) as LineDiag['severity'],
+        message:  typeof d.message === 'string' ? d.message : d.message.value,
+    }));
+
+    // Cross-Module-Pass: nur wenn das Eingangs-Modul parsefähig war.
+    // `isProgram` narrowt zugleich `value` (AstNode | undefined) auf
+    // Program — kein rohes Cast, das undefined durchreichen könnte.
+    const entry = document.parseResult.value;
+    const crossDiags = (document.parseResult.lexerErrors.length === 0
+        && document.parseResult.parserErrors.length === 0
+        && isProgram(entry))
+        ? await crossModuleDiagnostics(absFile, entry, services, allowedRoot)
+        : [];
+    return mergeDiagnostics(singleDiags, crossDiags);
+}
+
+/**
  * Cross-Module-Type-Check: lädt den Modul-Graph, baut die Header-Registry
  * und ruft `typeCheckProgram` mit einem `ImportResolver` auf dem Hauptmodul.
  * Liefert nur die Diagnosen, die ohne Cross-Module-Wissen nicht erkennbar
@@ -229,6 +243,7 @@ async function crossModuleDiagnostics(
     entryAbs: string,
     entryProgram: Program,
     services: ReturnType<typeof createFindslServices>['Findsl'],
+    allowedRoot: string,
 ): Promise<LineDiag[]> {
     if (entryProgram.imports.length === 0) return [];
 
@@ -255,11 +270,10 @@ async function crossModuleDiagnostics(
     let modules;
     try {
         // Path-Traversal-Schutz (Issue #73): `verwende … aus "…"` darf
-        // nur Dateien im Verzeichnisbaum der Einstiegsdatei laden — kein
+        // nur Dateien unter `allowedRoot` laden (`parse`: Verzeichnis der
+        // Einstiegsdatei, `codegen`: Basisverzeichnis) — keine
         // `../../../etc/passwd.findsl`-Eskapaden.
-        modules = await loadModuleGraph(entryAbs, parse, {
-            allowedRoot: path.dirname(entryAbs),
-        });
+        modules = await loadModuleGraph(entryAbs, parse, { allowedRoot });
     } catch (err) {
         return [{
             line: 1, col: 1, severity: 'error',
@@ -641,12 +655,16 @@ Beispiele:
                 content, URI.file(absFile),
             );
             await services.shared.workspace.DocumentBuilder.build(
-                [document], { validation: false },
+                [document], { validation: true },
             );
-            const parseErrors = (document.diagnostics ?? []).filter((d) => d.severity === 1);
-            if (parseErrors.length > 0) {
-                console.error(`✗ ${disp(absFile)}: Parse-/Validierungsfehler `
-                    + `(${parseErrors.length}) — Codegen übersprungen.`);
+            const errors = (await collectDiagnostics(absFile, document, services, baseDir))
+                .filter((d) => d.severity === 'error');
+            if (errors.length > 0) {
+                console.error(`✗ ${disp(absFile)}: ${errors.length} Fehler `
+                    + '— Codegen übersprungen.');
+                for (const d of errors) {
+                    console.error(`  ${d.line}:${d.col}  ${d.severity.padEnd(7)}  ${d.message}`);
+                }
                 failures++;
                 continue;
             }

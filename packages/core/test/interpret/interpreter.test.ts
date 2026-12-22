@@ -343,14 +343,14 @@ konst R: Ganzzahl = P.unbekannt
     });
 });
 
-describe('Cast und Symbol-Fallback', () => {
+describe('Cast und Aufzählungs-Werte', () => {
     it('Cast taggt NumericValue um', async () => {
         const v = await evalExprAsR('1.230 als Euro') as NumericValue;
         expect(v.tag).toBe('Euro');
         expect(v.value.toString()).toBe('1230');
     });
 
-    it('Ungebundener PascalCase-Identifier wird Symbol', async () => {
+    it('Eingebauter Aufzählungs-Wert ist ohne Import gebunden', async () => {
         const program = await parseSource(
             `modul m
 konst R: Tarifart = Grundtarif
@@ -359,6 +359,37 @@ konst R: Tarifart = Grundtarif
         const v = mod.env.lookup('R') as SymbolValue;
         expect(v.kind).toBe('symbol');
         expect(v.name).toBe('Grundtarif');
+    });
+
+    it('Ungebundener großgeschriebener Identifier wirft (#83)', async () => {
+        const program = await parseSource('konst R: Tarifart = Grundtrif\n');
+        expect(() => interpretProgram(program)).toThrow(/Unbekannter Identifier: "Grundtrif"/);
+    });
+
+    it('Lokale Deklaration überdeckt einen eingebauten Aufzählungs-Wert', async () => {
+        const program = await parseSource(
+            'fn Tag(x: Ganzzahl): Ganzzahl = x + 1\nkonst R: Ganzzahl = Tag(1)\n');
+        const v = interpretProgram(program).env.lookup('R') as NumericValue;
+        expect(v.value.toString()).toBe('2');
+    });
+
+    it('Feld-Default wird im deklarierenden Modul ausgewertet', async () => {
+        const lib = await parseSource(
+            `aufzählung Farbe { Rot, Blau }
+konst BASIS: Ganzzahl = 1
+datensatz Ding(farbe: Farbe = Rot, n: Ganzzahl = BASIS)
+`);
+        const main = await parseSource(
+            `verwende { Ding } aus "./lib"
+konst BASIS: Ganzzahl = 99
+konst D: Ding = Ding()
+konst R: Ganzzahl = D.n
+`);
+        const libModule = interpretProgram(lib);
+        const mod = interpretProgram(
+            main, { lookup: () => libModule }, undefined, '/x/main.findsl');
+        // Weder muss `Rot` importiert sein, noch gewinnt das fremde BASIS.
+        expect((mod.env.lookup('R') as NumericValue).value.toString()).toBe('1');
     });
 
     it('Ungebundener kleingeschriebener Identifier wirft', async () => {

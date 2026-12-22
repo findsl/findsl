@@ -648,6 +648,12 @@ aufzählung Steuerklasse { I, II, III, IV, V, VI }
 
 Aufzählungswerte sind Singletons des deklarierten Typs.
 
+Ein Aufzählungswert ist nur sichtbar, wenn seine Aufzählung eingebaut oder
+in derselben Datei deklariert ist oder wenn der **Wert selbst** mit
+`verwende` importiert wurde; der Import des Aufzählungstyps allein genügt
+nicht. Ein unbekannter Name ist in jeder Position ein Fehler, auch als
+`falls`-Muster und in Vergleichen.
+
 **Eingebaute Aufzählungen** (Standard-Definition, immer verfügbar):
 
 | Typ                    | Werte                                  |
@@ -1029,6 +1035,10 @@ fn Kinderfreibetrag(stkl: Steuerklasse, zkf: EuroCent): Euro = wähle (stkl) {
 
 Mehrere Patterns pro Zweig werden mit Komma getrennt.
 
+Bei einem Aufzählungs-Subjekt muss jedes Pattern ein Wert dieser
+Aufzählung sein (bei nullablem Subjekt zusätzlich `nichts`); alles andere
+ist ein Fehler, auch wenn ein `sonst`-Zweig vorhanden ist.
+
 Wenn die Patterns alle Werte des Subjekt-Typs (z. B. eines Aufzählungstyps)
 abdecken, ist `sonst` optional. Der Compiler prüft Vollständigkeit
 statisch.
@@ -1117,6 +1127,9 @@ TabellenFreibetraege(anp = 0, sap = 0, efa = 0, kfb = 0, kztab = Grundtarif, zta
 ```
 
 Felder ohne Default-Wert *müssen* angegeben werden.
+
+Default-Ausdrücke werden in der Datei ausgewertet, die den Datensatz
+deklariert. Der Aufrufer muss die dort verwendeten Namen nicht importieren.
 
 ### 4.15 Listen-Konstruktor
 

@@ -12,6 +12,7 @@
  */
 
 import { URI } from 'langium';
+import type { Diagnostic } from 'vscode-languageserver-types';
 import { lowerProgram } from '@findsl/core/codegen/lower/lower.js';
 import { emitJavaModuleFiles } from '@findsl/core/codegen/emit-java/emitter.js';
 import { emitTsModule } from '@findsl/core/codegen/emit-ts/emitter.js';
@@ -30,6 +31,9 @@ interface SharedLike {
             getDocument(uri: URI): {
                 parseResult: { value: unknown };
                 textDocument: { getText(): string };
+                diagnostics?: Array<Omit<Diagnostic, 'message'> & {
+                    message: string | { value: string };
+                }>;
             } | undefined;
         };
         DocumentBuilder: {
@@ -49,6 +53,9 @@ function classNameFromUri(uri: string): string {
     return stem.charAt(0).toUpperCase() + stem.slice(1);
 }
 
+/** Targets, die ausführbaren Code erzeugen — nur aus fehlerfreien Dokumenten. */
+const CODE_TARGETS: ReadonlySet<Target> = new Set<Target>(['java', 'ts', 'js']);
+
 function ok(artifact: Artifact): GenerateResult {
     return { ok: true, artifact };
 }
@@ -61,7 +68,26 @@ export async function runGenerate(
 ): Promise<GenerateResult> {
     const document = shared.workspace.LangiumDocuments.getDocument(URI.parse(uri));
     if (!document) return { ok: false, error: `Dokument nicht offen: ${uri}` };
-    await shared.workspace.DocumentBuilder.build([document], { validation: false });
+    const isCode = CODE_TARGETS.has(target);
+    await shared.workspace.DocumentBuilder.build([document], { validation: isCode });
+    if (isCode) {
+        // Aus fehlerhaften Quellen keinen Code erzeugen (#82, wie die CLI).
+        const errors = (document.diagnostics ?? [])
+            .filter((d) => d.severity === 1)
+            .map((d) => ({
+                ...d,
+                message: typeof d.message === 'string' ? d.message : d.message.value,
+            }));
+        if (errors.length > 0) {
+            const { range, message } = errors[0];
+            return {
+                ok: false,
+                diagnostics: errors,
+                error: `${errors.length} Fehler im Dokument, kein Code erzeugt. Erster Fehler `
+                    + `(${range.start.line + 1}:${range.start.character + 1}): ${message}`,
+            };
+        }
+    }
     const program = document.parseResult.value as Program;
     // Sprechender Klassenname: expliziter Konsumenten-Wert (durch dieselbe
     // deriveClassName-Sanitisierung wie der CLI-/Datei-Pfad) vor der reinen

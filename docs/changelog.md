@@ -2,6 +2,15 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · Fehlerprüfung vor dem Release** — Unbekannte großgeschriebene
+Namen sind jetzt ein Fehler; bisher galten sie still als Aufzählungswert
+(#83). **Bestehende Dateien können dadurch ungültig werden**, wenn sie
+Aufzählungswerte nutzen, ohne sie zu importieren. `falls`-Muster müssen zur
+Aufzählung des Subjekts gehören. Feld-Defaults eines Datensatzes werden im
+deklarierenden Modul ausgewertet. `findsl codegen` und die Code-Ziele von
+`@findsl/web` lehnen Dateien mit Fehlern ab (#82). Unicode-Escapes in
+Doc-Kommentaren werden im erzeugten Java maskiert (#104).
+
 **2026-12-22 · Startpfeile im IntelliJ-Plugin** — Beim Öffnen einer Testdatei
 fehlten die Startpfeile gelegentlich, weil LSP4IJ die erste Anfrage abbrach.
 Das Plugin wiederholt sie jetzt. Nach Änderungen wartet es eine Sekunde, damit

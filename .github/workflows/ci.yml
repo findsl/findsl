@@ -85,8 +85,44 @@ jobs:
       - name: Bundle
         run: npm run bundle
 
-      - name: Test (Vitest, inkl. Bundle-Smoke)
-        run: npm test
+      # Mit Abdeckung: unter den Schwellen in vitest.config.ts schlägt der
+      # Schritt fehl (#100).
+      - name: Test (Vitest, inkl. Bundle-Smoke und Abdeckung)
+        run: npm run test:coverage
+
+  # -------------------------------------------------------------------------
+  # `e2e` — echte Programme (#100): installiert das `.vsix` in VS Code und
+  # startet den Web-Editor in Chromium. Eigener Job, weil er beide herunterlädt.
+  # -------------------------------------------------------------------------
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: |
+          npm run langium:generate
+          npm run build
+          npm run build:editors
+          npm run bundle
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Test (VS Code und Browser)
+        run: xvfb-run -a npm run test:e2e
 
   # -------------------------------------------------------------------------
   # `java` — Codegen-Gate (Issue #7): generiert aus examples/**/*.findsl Java,

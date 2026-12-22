@@ -1,0 +1,7 @@
+{
+  "name": "findsl-e2e-host",
+  "version": "0.0.0",
+  "publisher": "findsl",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" }
+}

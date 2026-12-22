@@ -373,6 +373,7 @@ export interface ReportInfo {
 export type Reporter = (node: AstNode, message: string, info?: ReportInfo) => void;
 
 import { infer } from './findsl-inference.js';
+import { konstCycleMessage, orderKonstanten } from './konst-order.js';
 export { infer };
 
 // ---------------------------------------------------------------------------
@@ -448,12 +449,17 @@ export function typeCheckProgram(
     // Importe binden — mit Resolver echt typisiert, sonst tolerant als unknown.
     bindImports(program, ctx, options.importResolver, report);
 
-    // Konstanten checken — gegen Annotation
+    // Konstanten checken — gegen Annotation. Erst alle binden: die
+    // Reihenfolge im Quelltext ist ohne Bedeutung (SPEC § 6.1, #91).
     for (const decl of konstDecls) {
-        const expected = resolveTypeAnnotation(decl.type, ctx);
-        const actual = checkAgainstAnnotation(decl.value, expected, ctx.globals, ctx, report);
-        // Update global mit dem effektiven (engeren) Typ
-        ctx.globals.define(decl.name, actual.kind === 'unknown' ? expected : expected);
+        ctx.globals.define(decl.name, resolveTypeAnnotation(decl.type, ctx));
+    }
+    for (const decl of konstDecls) {
+        checkAgainstAnnotation(
+            decl.value, resolveTypeAnnotation(decl.type, ctx), ctx.globals, ctx, report);
+    }
+    for (const cycle of orderKonstanten(program).cycles) {
+        report(cycle.decl, konstCycleMessage(cycle));
     }
 
     // Param-Defaults und Field-Defaults checken

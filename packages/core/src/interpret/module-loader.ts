@@ -15,6 +15,7 @@
  * eigene Parser einklinken.
  */
 
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { type Program } from '../language/generated/ast.js';
@@ -26,6 +27,9 @@ export interface LoadedModule {
     readonly filePath: string;
     readonly program: Program;
 }
+
+/** Einstiegsdatei oder Import liegt außerhalb von `LoadOptions.allowedRoot`. */
+export class OutsideRootError extends InterpretError {}
 
 export type ParseFile = (filePath: string) => Promise<Program>;
 
@@ -39,13 +43,27 @@ export interface LoadOptions {
      * Loader jeden `verwende … aus "…"`-Pfad ab, dessen aufgelöstes
      * Ziel außerhalb dieses Verzeichnisses liegt — verhindert
      * bösartige `../../../etc/passwd.findsl`-Eskapaden. Der Entry-Pfad
-     * selbst wird ebenfalls geprüft.
+     * selbst wird ebenfalls geprüft. Verglichen werden die echten Pfade:
+     * ein symbolischer Link im Projekt darf nicht nach außen führen (#105).
      *
      * Default: kein Check (rückwärtskompatibel; Tests/In-Memory-
      * Setups können ohne Boundary arbeiten). Produktion (CLI) MUSS
      * `process.cwd()` oder ein anderes konkretes Verzeichnis setzen.
      */
     readonly allowedRoot?: string;
+}
+
+/**
+ * Pfad mit aufgelösten symbolischen Links. Fehlende Bestandteile bleiben
+ * wörtlich stehen — das Laden meldet die fehlende Datei danach selbst.
+ */
+export function realPath(p: string): string {
+    try {
+        return fs.realpathSync(p);
+    } catch {
+        const parent = path.dirname(p);
+        return parent === p ? p : path.join(realPath(parent), path.basename(p));
+    }
 }
 
 /**
@@ -83,8 +101,11 @@ export async function loadModuleGraph(
         ? path.normalize(path.resolve(options.allowedRoot))
         : undefined;
 
-    if (allowedRoot && !isWithinRoot(absEntry, allowedRoot)) {
-        throw new InterpretError(
+    const realRoot = allowedRoot && realPath(allowedRoot);
+    const isAllowed = (p: string): boolean => !realRoot || isWithinRoot(realPath(p), realRoot);
+
+    if (!isAllowed(absEntry)) {
+        throw new OutsideRootError(
             `Einstiegsdatei "${absEntry}" liegt außerhalb des erlaubten `
             + `Projektverzeichnisses "${allowedRoot}".`,
         );
@@ -107,8 +128,8 @@ export async function loadModuleGraph(
 
         for (const rawSource of listImportSources(program)) {
             const depPath = resolveImportPath(filePath, rawSource);
-            if (allowedRoot && !isWithinRoot(depPath, allowedRoot)) {
-                throw new InterpretError(
+            if (!isAllowed(depPath)) {
+                throw new OutsideRootError(
                     `Import "${rawSource}" liegt außerhalb des erlaubten `
                     + `Projektverzeichnisses "${allowedRoot}" `
                     + `(aufgelöst zu "${depPath}").`,

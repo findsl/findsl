@@ -66,7 +66,6 @@ import {
     isFuerExpr,
     isFunktionDecl,
     isIndex,
-    isKonstDecl,
     isAusgabeStmt,
     isLambda,
     isLetStmt,
@@ -100,6 +99,7 @@ import {
     type WaehleExpr,
 } from '../language/generated/ast.js';
 import { BUILTIN_ENUMS } from '../language/findsl-types.js';
+import { konstCycleMessage, orderKonstanten } from '../language/konst-order.js';
 import { resolveImportPath } from '../language/import-path.js';
 import {
     applyMoneyAnnotation,
@@ -146,8 +146,7 @@ export interface ModuleRegistry {
  *   3. Datensätze (Konstruktoren)
  *   4. Aufzählungs-Werte (als SymbolValues)
  *   5. Funktionen (als Closures, sehen sich gegenseitig)
- *   6. Konstanten (sequenziell, dürfen Funktionen und andere Konstanten
- *      desselben Moduls referenzieren)
+ *   6. Konstanten (nach Abhängigkeiten geordnet, s. `konst-order.ts`)
  */
 export function interpretProgram(
     program: Program,
@@ -188,13 +187,13 @@ export function interpretProgram(
         }
     }
 
-    for (const decl of program.decls) {
-        if (isKonstDecl(decl)) {
-            const value = applyMoneyAnnotation(
-                evalExpr(decl.value, env), decl.type, `Konstante "${decl.name}"`,
-            );
-            env.define(decl.name, value);
-        }
+    const { order, cycles } = orderKonstanten(program);
+    if (cycles.length > 0) throw new InterpretError(konstCycleMessage(cycles[0]));
+    for (const decl of order) {
+        const value = applyMoneyAnnotation(
+            evalExpr(decl.value, env), decl.type, `Konstante "${decl.name}"`,
+        );
+        env.define(decl.name, value);
     }
 
     const pruefen = program.decls.filter(isPruefeDecl);
@@ -248,7 +247,38 @@ function makeFunctionValue(decl: FunktionDecl, captured: Environment): FunctionV
 // Expression-Auswertung
 // ---------------------------------------------------------------------------
 
+/** Die Auswertung hat das mit `withTimeLimit` gesetzte Limit überschritten. */
+export class TimeLimitError extends InterpretError {}
+
+let limit: { readonly endsAt: number; readonly ms: number } | undefined;
+let steps = 0;
+
+/**
+ * Führt `fn` mit einem Zeitlimit aus. Der Interpreter rechnet synchron und
+ * ist von außen nicht unterbrechbar; er prüft das Limit deshalb selbst.
+ */
+export function withTimeLimit<T>(ms: number, fn: () => T): T {
+    const outer = limit;
+    limit = { endsAt: Date.now() + ms, ms };
+    try {
+        return fn();
+    } finally {
+        limit = outer;
+    }
+}
+
+export function timeLimitMessage(ms: number): string {
+    return `Zeitüberschreitung: Die Auswertung wurde nach ${ms / 1000} s abgebrochen.`;
+}
+
+function checkTimeLimit(): void {
+    if (limit && (++steps & 0x3ff) === 0 && Date.now() > limit.endsAt) {
+        throw new TimeLimitError(timeLimitMessage(limit.ms));
+    }
+}
+
 export function evalExpr(expr: Expr, env: Environment): Value {
+    checkTimeLimit();
     if (isNumberLiteral(expr)) return parseNumberLiteral(expr.value);
     if (isStringLiteral(expr)) return evalStringLiteral(expr.value, env);
     if (isBoolLiteral(expr))   return expr.value === 'wahr' ? WAHR : FALSCH;

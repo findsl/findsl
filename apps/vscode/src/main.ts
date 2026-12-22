@@ -437,7 +437,7 @@ async function runHandler(
 
         for (const target of targets.values()) {
             if (token.isCancellationRequested) break;
-            await runTarget(client, run, target);
+            await runTarget(client, run, target, token);
         }
     } finally {
         // MUSS immer laufen — sonst drehen die Items endlos.
@@ -454,11 +454,14 @@ async function runTarget(
     cl: LanguageClient,
     run: vscode.TestRun,
     target: RunTarget,
+    token: vscode.CancellationToken,
 ): Promise<void> {
     const uri = (target.kind === 'block' ? target.item.uri : target.item.uri)!;
-    const args = target.kind === 'block'
-        ? [uri.toString(), target.pruefeIndex]
-        : [uri.toString(), target.pruefeIndex, target.testfallIndex];
+    const timeoutMs = runTimeoutMs();
+    const args = [
+        uri.toString(), target.pruefeIndex,
+        target.kind === 'block' ? null : target.testfallIndex, timeoutMs,
+    ];
 
     // Started-State markieren.
     const children = target.kind === 'block' ? childItems(target.item) : [];
@@ -470,15 +473,24 @@ async function runTarget(
     }
 
     let report: PruefeReport | null;
-    const timeoutMs = runTimeoutMs();
+    // Abbruch und Zeitüberschreitung an den Server weitergeben, damit er die
+    // Berechnung beendet und nicht nur wir das Warten (#89).
+    const cancel = new vscode.CancellationTokenSource();
+    const forward = token.onCancellationRequested(() => cancel.cancel());
     try {
         report = await withTimeout(
             cl.sendRequest<PruefeReport | null>('workspace/executeCommand', {
                 command: RUN_PRUEFE_COMMAND, arguments: args,
-            }),
+            }, cancel.token),
             timeoutMs,
         );
     } catch (err) {
+        cancel.cancel();
+        if (token.isCancellationRequested) {
+            run.skipped(target.item);
+            children.forEach((c) => run.skipped(c));
+            return;
+        }
         const msg = new vscode.TestMessage(
             err instanceof TimeoutError
                 ? `Zeitüberschreitung (${timeoutMs / 1000}s) — `
@@ -493,6 +505,9 @@ async function runTarget(
             run.errored(target.item, msg);
         }
         return;
+    } finally {
+        forward.dispose();
+        cancel.dispose();
     }
 
     if (!report) {

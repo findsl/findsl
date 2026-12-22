@@ -8,6 +8,8 @@
  */
 
 import { URI } from 'langium';
+import { withTimeLimit } from '@findsl/core/interpret/interpreter.js';
+import { PRUEFE_TIMEOUT_DEFAULT_MS } from '@findsl/core/interpret/pruefe-job.js';
 import { runPruefe } from '@findsl/core/interpret/pruefe.js';
 import type { Program } from '@findsl/core/language/generated/ast.js';
 import type { CheckResult, Diagnostic, PruefeCase } from './types.js';
@@ -42,7 +44,8 @@ export async function runCheck(shared: SharedLike, uri: string): Promise<CheckRe
         // Linking/Validierung sicherstellen (runPruefe braucht aufgelöste Refs).
         await shared.workspace.DocumentBuilder.build([document], { validation: true });
         const program = document.parseResult.value as Program;
-        const report = runPruefe(program);
+        // Ohne Limit blockierte eine endlose Auswertung den Worker (#89).
+        const report = withTimeLimit(PRUEFE_TIMEOUT_DEFAULT_MS, () => runPruefe(program));
 
         const cases: PruefeCase[] = report.results.map((r) => ({
             name: r.pruefeName ? `${r.pruefeName} › ${r.testfallLabel}` : r.testfallLabel,

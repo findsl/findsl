@@ -22,8 +22,8 @@ import {
 import type { AstNode } from 'langium';
 import type { Environment } from './environment.js';
 import type { Program, PruefeDecl } from '../language/generated/ast.js';
-import type { LoadedModule } from './module-loader.js';
-import { programFilePath } from '../language/import-path.js';
+import { listImportSources, type LoadedModule } from './module-loader.js';
+import { programFilePath, resolveImportPath } from '../language/import-path.js';
 
 export type TestfallStatus = 'pass' | 'fail' | 'error';
 
@@ -67,65 +67,47 @@ export interface PruefeReport {
 export function runPruefe(program: Program): PruefeReport;
 export function runPruefe(modules: ReadonlyArray<LoadedModule>): PruefeReport;
 export function runPruefe(arg: Program | ReadonlyArray<LoadedModule>): PruefeReport {
-    const results: TestfallReport[] = [];
-    const ausgaben: string[] = [];
-    const sink = (t: string): void => { ausgaben.push(t); };
-
-    let entryProgram: Program;
-    let entryFilePath: string | undefined;
-    let registry: ModuleRegistry | undefined;
-
     const isModuleArray = (x: Program | ReadonlyArray<LoadedModule>): x is ReadonlyArray<LoadedModule> =>
         Array.isArray(x);
+    const modules = isModuleArray(arg)
+        ? arg : [{ filePath: programFilePath(arg) ?? '', program: arg }];
+    if (modules.length === 0) return summarize([]);
 
-    if (isModuleArray(arg)) {
-        if (arg.length === 0) return summarize(results, ausgaben);
-        const interpreted = new Map<string, InterpretedModule>();
-        registry = { lookup: (key) => (key ? interpreted.get(key) : undefined) };
-        try {
-            for (let i = 0; i < arg.length - 1; i++) {
-                const m = arg[i];
-                interpreted.set(
-                    m.filePath,
-                    interpretProgram(m.program, registry, sink, m.filePath),
-                );
-            }
-        } catch (err) {
-            results.push({
-                pruefeName:    '',
-                testfallLabel: '<modul-graph-initialisierung>',
-                status:        'error',
-                detail:        formatError(err),
-            });
-            return summarize(results, ausgaben);
-        }
-        entryProgram = arg[arg.length - 1].program;
-        entryFilePath = arg[arg.length - 1].filePath;
-    } else {
-        entryProgram = arg;
-        entryFilePath = programFilePath(arg);
-    }
+    const started = initModules(modules);
+    if ('total' in started) return started;
+    return summarize(
+        started.main.pruefen.flatMap((decl) => runPruefeDecl(decl, started.main.env)),
+        started.ausgaben);
+}
 
-    let env;
-    let pruefen: ReadonlyArray<PruefeDecl>;
+const GRAPH_INIT = '<modul-graph-initialisierung>';
+
+/**
+ * Interpretiert die Module in topologischer Reihenfolge; das letzte ist das
+ * Hauptmodul. Scheitert eines, kommt statt der Umgebung ein Fehler-Report.
+ */
+function initModules(
+    modules: ReadonlyArray<LoadedModule>,
+): { main: InterpretedModule; ausgaben: string[] } | PruefeReport {
+    const ausgaben: string[] = [];
+    const sink = (t: string): void => { ausgaben.push(t); };
+    const interpreted = new Map<string, InterpretedModule>();
+    const registry: ModuleRegistry = {
+        lookup: (key) => (key ? interpreted.get(key) : undefined),
+    };
+    const init = (m: LoadedModule): InterpretedModule =>
+        interpretProgram(m.program, registry, sink, m.filePath || undefined);
+
     try {
-        const mod = interpretProgram(entryProgram, registry, sink, entryFilePath);
-        env = mod.env;
-        pruefen = mod.pruefen;
+        for (const m of modules.slice(0, -1)) interpreted.set(m.filePath, init(m));
     } catch (err) {
-        results.push({
-            pruefeName:     '',
-            testfallLabel:  '<modul-initialisierung>',
-            status:         'error',
-            detail:         formatError(err),
-        });
-        return summarize(results, ausgaben);
+        return errorReport(GRAPH_INIT, formatError(err), ausgaben);
     }
-
-    for (const decl of pruefen) {
-        results.push(...runPruefeDecl(decl, env));
+    try {
+        return { main: init(modules[modules.length - 1]), ausgaben };
+    } catch (err) {
+        return errorReport('<modul-initialisierung>', formatError(err), ausgaben);
     }
-    return summarize(results, ausgaben);
 }
 
 /**
@@ -202,9 +184,9 @@ function cstStartOf(node: AstNode): { line: number; column: number } | undefined
 
 /**
  * Führt GENAU einen `prüfe`-Block des Entry-Programms aus (CodeLens
- * „Testfälle ausführen"). Cross-Modul-`verwende` wird über eine
- * memoisierende, zyklensichere Registry aus allen geparsten Workspace-
- * Programmen aufgelöst — ohne Datei-IO, ohne topologische Vorsortierung.
+ * „Testfälle ausführen"). Cross-Modul-`verwende` wird aus allen geparsten
+ * Workspace-Programmen aufgelöst — ohne Datei-IO. Fehler in importierten
+ * Modulen erscheinen im Report wie bei `runPruefe` (#90).
  *
  * @param workspace   alle geparsten `.findsl`-Programme (inkl. Entry)
  * @param entry       Programm, dessen Block läuft
@@ -216,49 +198,72 @@ export function runSinglePruefe(
     pruefeIndex: number,
     testfallIndex?: number,
 ): PruefeReport {
-    const ausgaben: string[] = [];
-    const sink = (t: string): void => { ausgaben.push(t); };
+    const modules = resolveWorkspaceModules(workspace, entry);
+    if ('total' in modules) return modules;
+    const started = initModules(modules);
+    if ('total' in started) return started;
+
+    const decl = started.main.pruefen[pruefeIndex];
+    if (!decl) return summarize([], started.ausgaben);
+    return summarize(runPruefeDecl(decl, started.main.env, testfallIndex), started.ausgaben);
+}
+
+/**
+ * Entry und alle transitiv importierten Programme aus dem Workspace,
+ * Blätter zuerst (wie `loadModuleGraph`). Fehlende Module, Zyklen und
+ * Syntaxfehler liefern stattdessen einen Fehler-Report.
+ */
+export function resolveWorkspaceModules(
+    workspace: ReadonlyArray<Program>, entry: Program,
+): ReadonlyArray<LoadedModule> | PruefeReport {
     const byPath = new Map<string, Program>();
     for (const p of workspace) {
         const fp = programFilePath(p);
         if (fp && !byPath.has(fp)) byPath.set(fp, p);
     }
 
-    const cache = new Map<string, InterpretedModule>();
-    const inProgress = new Set<string>();
-    const registry: ModuleRegistry = {
-        lookup(key) {
-            if (!key) return undefined;
-            const hit = cache.get(key);
-            if (hit) return hit;
-            const p = byPath.get(key);
-            if (!p || inProgress.has(key)) return undefined;   // fehlt / Zyklus
-            inProgress.add(key);
-            try {
-                const m = interpretProgram(p, registry, sink, key);
-                cache.set(key, m);
-                return m;
-            } catch {
-                return undefined;
-            } finally {
-                inProgress.delete(key);
+    const order: LoadedModule[] = [];
+    const state = new Map<string, 'in-progress' | 'done'>();
+    const visit = (filePath: string, program: Program): void => {
+        if (state.get(filePath) === 'done') return;
+        if (state.get(filePath) === 'in-progress') {
+            throw new InterpretError(`Zyklischer Import erkannt: ${filePath}`);
+        }
+        state.set(filePath, 'in-progress');
+        const parsed = program.$document?.parseResult;
+        if (parsed && parsed.lexerErrors.length + parsed.parserErrors.length > 0) {
+            throw new InterpretError(`${filePath} enthält Syntaxfehler.`);
+        }
+        for (const source of listImportSources(program)) {
+            // Ohne Dateipfad (ungespeichertes Dokument) ist kein relativer
+            // Import auflösbar; die fehlenden Namen meldet die Auswertung.
+            if (!filePath) continue;
+            const target = resolveImportPath(filePath, source);
+            const imported = byPath.get(target);
+            if (!imported) {
+                throw new InterpretError(
+                    `Import "${source}" kann nicht geladen werden (erwartet: ${target}): `
+                    + 'nicht im Arbeitsbereich gefunden');
             }
-        },
+            visit(target, imported);
+        }
+        state.set(filePath, 'done');
+        order.push({ filePath, program });
     };
-
-    let mod;
     try {
-        mod = interpretProgram(entry, registry, sink, programFilePath(entry));
+        visit(programFilePath(entry) ?? '', entry);
     } catch (err) {
-        return summarize([{
-            pruefeName: '', testfallLabel: '<modul-initialisierung>',
-            status: 'error', detail: formatError(err),
-        }], ausgaben);
+        return errorReport(GRAPH_INIT, formatError(err));
     }
+    return order;
+}
 
-    const decl = mod.pruefen[pruefeIndex];
-    if (!decl) return summarize([], ausgaben);
-    return summarize(runPruefeDecl(decl, mod.env, testfallIndex), ausgaben);
+/** Report mit einem einzelnen Fehler, der keinem `testfall` zugeordnet ist. */
+export function errorReport(
+    label: string, detail: string, ausgaben: ReadonlyArray<string> = [],
+): PruefeReport {
+    return summarize(
+        [{ pruefeName: '', testfallLabel: label, status: 'error', detail }], ausgaben);
 }
 
 function summarize(

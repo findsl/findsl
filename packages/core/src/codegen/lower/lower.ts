@@ -34,6 +34,7 @@ import {
     isNullLiteral, isNullCheck, isForceUnwrap, isSafeFieldAccess,
     isFunctionType,
 } from '../../language/generated/ast.js';
+import { konstCycleMessage, orderKonstanten } from '../../language/konst-order.js';
 import { parseGermanNumberLiteral } from '../../language/number-parse.js';
 import type {
     IrModule, IrDecl, IrExpr, IrBlockResult, IrFnBody, IrField,
@@ -1126,8 +1127,15 @@ export function lowerProgram(program: Program, ctx: LowerContext): IrModule {
     const reg = buildRegistry(program, imports);
     const composedModules = computeComposedModules(imports);
 
+    // Konstanten in Abhängigkeitsreihenfolge auf die `konst`-Plätze verteilen:
+    // Java und JavaScript erlauben keine Vorwärtsverweise in Initialisierern.
+    const { order, cycles } = orderKonstanten(program);
+    if (cycles.length > 0) throw new Error(konstCycleMessage(cycles[0]));
+    let nextKonst = 0;
+
     const decls: IrDecl[] = [];
-    for (const d of program.decls as ReadonlyArray<TopDecl>) {
+    for (const decl of program.decls as ReadonlyArray<TopDecl>) {
+        const d = isKonstDecl(decl) ? order[nextKonst++] : decl;
         if (isKonstDecl(d)) {
             // `konst` ist API → numerisch Wrapper-getypt; der Kern-
             // Ausdruck bleibt unverändert (Emitter boxt: `W.von(expr)`).

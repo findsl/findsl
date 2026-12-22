@@ -1353,6 +1353,19 @@ konst GFB: Euro = 12.096
 Der Initialisierungsausdruck *muss* zur Compilezeit auswertbar sein
 (reine, deterministische Funktionen ohne Schleifen-Iteration).
 
+Die Reihenfolge der Deklarationen ist ohne Bedeutung: Eine Konstante darf
+auf Konstanten verweisen, die weiter unten in derselben Datei stehen. Sie
+wird nach allen Konstanten ausgewertet, von denen sie direkt oder über
+Funktionen und Feld-Defaults abhängt.
+
+```findsl
+konst JAHRESBETRAG: Euro = MONATSBETRAG * 12
+konst MONATSBETRAG: Euro = 100
+```
+
+Hängt eine Konstante von sich selbst ab, ist das ein Fehler. Auch ein
+Verweis in einem Zweig, der nie erreicht wird, zählt als Abhängigkeit.
+
 ### 6.2 fn
 
 Der Rückgabetyp wird mit `:` eingeführt (`fn Name(…): RückgabeTyp`),

@@ -7,10 +7,8 @@
   "timezone": "Europe/Berlin",
   "gitAuthor": "devtank42 <261431074+devtank42@users.noreply.github.com>",
   "automerge": false,
-  "dependencyDashboard": {
-    "enabled": true,
-    "title": "Renovate Dependency Dashboard"
-  },
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
   "labels": ["chore"],
   "prConcurrentLimit": 20,
   "prHourlyLimit": 0,
@@ -42,6 +40,12 @@
       "description": "npm Major-Updates — ein PR pro Paket (keine Gruppierung), damit inkompatible Peers (z. B. langium/langium-cli, typescript, vitest) einzeln review- und mergebar bleiben.",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["major"]
+    },
+    {
+      "description": "Compiler-API und typescript-eslint benötigen TypeScript 6. Der Build-Compiler läuft separat über den Alias typescript7.",
+      "matchManagers": ["npm"],
+      "matchDepNames": ["typescript"],
+      "allowedVersions": ">=6.0.0 <6.1.0"
     },
     {
       "description": "Die Monaco-Pakete müssen dieselbe Version verwenden. monaco-languageclient 11.1 benötigt @codingame 41.x.",

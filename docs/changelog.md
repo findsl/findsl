@@ -6,7 +6,7 @@
 veröffentlicht danach (#84). Der Prüfweg ist `ci.yml`, die jetzt auch das
 IntelliJ-Plugin testet und gegen 2024.2 und eine aktuelle IDE verifiziert (#85).
 Ein Release ohne `.vsix` oder Plugin entsteht nicht mehr. Die macOS-Binaries
-entstehen auf `macos-26` und `macos-26-intel`; `scripts/check-binary.mjs`
+entstehen auf `macos-15` (ARM) und `macos-26-intel`; `scripts/check-binary.mjs`
 bricht bei falscher Architektur ab (#81). `macos-14` gibt es bei GitHub seit
 November 2026 nicht mehr. Die Plugin-ID heißt jetzt `org.findsl`, weil JetBrains
 „intellij" in neuen IDs ablehnt.

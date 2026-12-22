@@ -44,6 +44,21 @@ Die folgenden GitHub-Repo-Secrets müssen unter
 | `JETBRAINS_PUBLISH_TOKEN` | JetBrains Marketplace → Vendor-Profil → Token (optional) |
 | `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`, `JETBRAINS_PRIVATE_KEY_PASSWORD` | Zertifikat für die Plugin-Signierung (optional) |
 
+### Freigabe vor der Veröffentlichung (empfohlen)
+
+Der Job `npm` veröffentlicht als erster und läuft bei einem echten Release in
+der GitHub-Umgebung `release`. Unter `Settings → Environments → release` lässt
+sich einstellen:
+
+- **Required reviewers:** Das Release wartet nach allen Prüfungen und Builds auf
+  eine Freigabe. Alle weiteren Veröffentlichungen folgen erst danach.
+- **Deployment branches and tags:** nur Tags `v*`.
+- **`NPM_TOKEN`** als Umgebungs-Secret statt als Repo-Secret. Dann kommt kein
+  anderer Workflow an das Token.
+
+Ohne Einstellungen läuft das Release ohne Halt durch. Ein Dry-Run nutzt die
+Umgebung nicht.
+
 ### Einmalige Konto-Aufgaben
 
 1. **GPG-Key** erzeugen (für Linux-Tarball + SHA256SUMS-Signatur):
@@ -139,6 +154,21 @@ Actions → Release → Run workflow → dry_run: true
 Durchläuft dieselben Prüfungen und Builds wie ein Release, lädt die Artefakte
 als Workflow-Artefakte hoch, **veröffentlicht aber nichts**. Nutzt **keine** Secrets — geeignet, um die Pipeline ohne
 Konten zu validieren.
+
+## Lizenzdateien in den Artefakten
+
+`scripts/license-files.mjs` legt `LICENSE`, `LICENSE-COMMERCIAL.md` und `NOTICE`
+in jedes npm-Paket (`prepack`), das `.vsix`, das Plugin und die Archive. Dazu
+kommt `THIRD-PARTY-NOTICES.txt` mit den Lizenztexten aller Pakete, die esbuild
+einbettet, bei den nativen Binaries auch mit der Lizenz von Node.js. Fehlt eine
+Datei oder ein Lizenztext, bricht das Release vor der Veröffentlichung ab.
+Nichts davon wird eingecheckt.
+
+## Node-Version
+
+CI und Release lesen die Version aus `.node-version`; sie steckt auch in den
+nativen Binaries. Die Mindestversion für die npm-Pakete steht in `engines`. Sie
+folgt Langium und wird im CI-Job `node-minimum` getestet.
 
 ## Java-Runtime-Embedding — wie es funktioniert
 

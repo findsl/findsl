@@ -17,10 +17,13 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-COMMERCIAL.md",
+    "NOTICE"
   ],
   "scripts": {
-    "build:editor-react": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
+    "build:editor-react": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/license-files.mjs ."
   },
   "peerDependencies": {
     "@findsl/editor": "1.2.0",

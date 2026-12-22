@@ -13,10 +13,15 @@
     "findsl": "./out/main.js"
   },
   "files": [
-    "out"
+    "out",
+    "LICENSE-COMMERCIAL.md",
+    "NOTICE"
   ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
-    "prepack": "test -d out || npm --prefix ../.. run build"
+    "prepack": "test -d out || npm --prefix ../.. run build && node ../../scripts/license-files.mjs ."
   },
   "dependencies": {
     "@findsl/core": "1.2.0",

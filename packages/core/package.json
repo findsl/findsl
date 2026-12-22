@@ -17,11 +17,17 @@
     }
   },
   "files": [
-    "out"
+    "out",
+    "LICENSE-COMMERCIAL.md",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.txt"
   ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
     "langium:generate": "langium generate && node ../../scripts/enhance-textmate.mjs",
-    "prepack": "test -d out || npm --prefix ../.. run build"
+    "prepack": "test -d out || npm --prefix ../.. run build && node ../../scripts/license-files.mjs . --third-party"
   },
   "dependencies": {
     "chevrotain": "13.6.0",

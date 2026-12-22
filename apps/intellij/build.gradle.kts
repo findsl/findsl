@@ -79,9 +79,6 @@ intellijPlatform {
     // `verifyPlugin`: älteste unterstützte und eine aktuelle IDE (#85). Ab
     // 2025.3 gibt es IntelliJ IDEA nur noch als gemeinsame Ausgabe.
     pluginVerification {
-        // Die ID `org.findsl.intellij` ist mit v1.2.0 ausgeliefert. Der Verifier
-        // lehnt „intellij" in IDs ab; bis zur Entscheidung über die ID stumm.
-        freeArgs = listOf("-mute", "TemplateWordInPluginId")
         ides {
             create(
                 IntelliJPlatformType.IntellijIdeaCommunity,

@@ -47,7 +47,7 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 - [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Automation-Token erstellt
 - [ ] **VS-Marketplace-Publisher `devtank42`** angelegt (über Azure DevOps)
 - [ ] **Open-VSX-Account** registriert
-- [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl.intellij`
+- [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl`
       einmalig MANUELL erstveröffentlicht** — laut JetBrains Pflicht, kein Token/
       keine Automation kann das ersetzen (https://plugins.jetbrains.com/author/me
       → „Add new plugin", das Plugin-`.zip` aus dem GitHub-Release hochladen).

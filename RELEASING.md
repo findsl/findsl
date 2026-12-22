@@ -19,7 +19,7 @@
 | `@findsl/editor` | npm | `npm install @findsl/editor` (einbettbarer Monaco-Editor) |
 | `@findsl/editor-react` | npm | `npm install @findsl/editor-react` (React-Komponente um `@findsl/editor`) |
 | VS Code Extension | VS Marketplace + Open VSX | Publisher `devtank42`, Extension `findsl` |
-| IntelliJ-Plugin | GitHub Releases + JetBrains Marketplace | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl.intellij` |
+| IntelliJ-Plugin | GitHub Releases + JetBrains Marketplace | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl` |
 | Native Binaries | GitHub Releases | `findsl-<v>-{darwin,linux,windows}-{x64,arm64}.{tar.gz,zip}` |
 
 > **Hinweis Java-Runtime:** Die Java-Runtime ist **kein** separates Maven-

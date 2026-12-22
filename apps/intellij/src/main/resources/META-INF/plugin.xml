@@ -1,5 +1,5 @@
 <idea-plugin>
-    <id>org.findsl.intellij</id>
+    <id>org.findsl</id>
     <name>FinDSL</name>
     <vendor email="contact@devtank42.de" url="https://github.com/findsl/findsl">devtank42</vendor>
 

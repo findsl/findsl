@@ -961,10 +961,11 @@ export async function renderPdf(model: DocModel, opts: PdfOptions = {}): Promise
         }
     >(pdfmakePrinterCjs);
     const vfs = cjsDefault<unknown>(pdfmakeVfsCjs);          // Singleton-Instanz
-    const URLResolver = cjsDefault<new (fs: unknown) => unknown>(
-        pdfmakeUrlResolverCjs,
-    );
-    const printer = new PdfPrinter(FONTS, vfs, new URLResolver(vfs));
+    const URLResolver = cjsDefault<
+        new (fs: unknown, sharedFs: unknown, concurrency: number, protocols: Map<string, never>) => unknown
+    >(pdfmakeUrlResolverCjs);
+    // Die Doku nutzt ausschließlich lokale Ressourcen, auch für Formeln.
+    const printer = new PdfPrinter(FONTS, vfs, new URLResolver(vfs, vfs, 1, new Map<string, never>()));
     // MathJax einmalig initialisieren, bevor der synchrone Token-Walk
     // in buildPdfDoc → mdContent → texToSvg läuft (Block-Mathe → SVG).
     await ensureMathJax();

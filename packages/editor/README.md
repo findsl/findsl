@@ -45,14 +45,16 @@ Asset ausgeliefert — kein Re-Bundling. Ein mitgeliefertes Bin kopiert ihn:
 Hosting über `workerUrl`.
 
 > **Hinweis:** Hostest du den Worker NICHT am Root (z. B. unter einem
-> Base-Path), setze `workerUrl` explizit. Ein nicht gefundener Worker äußert
-> sich als irreführendes `Illegal worker configuration detected` — der Editor
-> mountet, scheitert erst an der Worker-Connection.
+> Base-Path), setze `workerUrl` explizit. Fehlt der Worker, lehnt
+> `mountFindslEditor` das Promise ab.
 
 ## Vite-Konfiguration
 
 `@findsl/editor` ist **Vite-first** (webpack/CDN: best effort, ungetestet).
-Geprüft mit Vite 7 und 8. In der `vite.config`:
+Empfohlen ist Vite 8. Mit Vite 7 fehlt im
+Dev-Server die Syntax-Hervorhebung, weil beim Vorbündeln Dateien des
+Monaco-Stacks verloren gehen; der Produktions-Build ist vollständig. In der
+`vite.config`:
 
 ```ts
 export default {

@@ -6,6 +6,8 @@
 nur noch den Download vom GitHub-Release, warnt vor den npm-Paketen von 1.3.0 und
 beschreibt den Umstieg von 1.2.0. `RELEASING.md` und `docs/release-ablauf.md`
 halten fest, dass es keine Veröffentlichung in den Marketplaces gibt (#101).
+Das README von `@findsl/editor` empfiehlt Vite 8: Mit Vite 7 fehlt im Dev-Server
+die Hervorhebung, anders als am selben Tag unter #102 festgehalten.
 
 **2026-12-22 · 1.3.1: npm-CLI wieder lauffähig** — In 1.3.0 brachen
 `@findsl/cli` und `@findsl/core` nach `npm install` mit „Maximum call stack size

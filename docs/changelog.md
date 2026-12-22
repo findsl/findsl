@@ -2,6 +2,13 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · 1.3.1: npm-CLI wieder lauffähig** — In 1.3.0 brachen
+`@findsl/cli` und `@findsl/core` nach `npm install` mit „Maximum call stack size
+exceeded“ ab. `core` verlangte `chevrotain` 13.6, Langium 13.2, beide landeten
+nebeneinander. `core` nutzt jetzt denselben Bereich wie Langium, Renovate fasst
+ihn nicht an. `npm run check:packages` installiert die gepackten Pakete frisch
+und läuft in der CI. npm-Veröffentlichung über Trusted Publishing.
+
 **2026-12-22 · Öffentliche API, Schichten und Tests an den Rändern** —
 `@findsl/core` hat mit `src/index.ts` eine öffentliche API (`loadProject`,
 `check`, `generate`, #98). Der Codegen-Ablauf liegt in `codegen/generate.ts` und

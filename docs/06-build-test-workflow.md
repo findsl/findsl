@@ -35,6 +35,9 @@ npm run bundle
 npm test
 npm run test:coverage               # wie in der CI; Schwellen: vitest.config.ts
 
+# Gepackte npm-Pakete frisch installieren und benutzen (braucht die npm-Registry)
+npm run check:packages
+
 # Erweiterung in echtem VS Code, Web-Editor in Chromium. Braucht die Builds oben
 # und einmalig `npx playwright install chromium`. Linux ohne Bildschirm: `xvfb-run -a` davor.
 npm run test:e2e

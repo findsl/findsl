@@ -84,6 +84,9 @@ jobs:
       - name: Bundle
         run: npm run bundle
 
+      - name: npm-Pakete frisch installieren und benutzen
+        run: npm run check:packages
+
       # Mit Abdeckung: unter den Schwellen in vitest.config.ts schlägt der
       # Schritt fehl (#100).
       - name: Test (Vitest, inkl. Bundle-Smoke und Abdeckung)

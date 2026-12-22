@@ -1,6 +1,6 @@
 {
   "name": "@findsl/cli",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "FinDSL Kommandozeilen-Werkzeug (parse, pruefe, doku)",
   "type": "module",
   "license": "EUPL-1.2",
@@ -24,7 +24,7 @@
     "prepack": "test -d out || npm --prefix ../.. run build && node ../../scripts/license-files.mjs ."
   },
   "dependencies": {
-    "@findsl/core": "1.3.0",
+    "@findsl/core": "1.3.1",
     "commander": "15.1.0",
     "langium": "4.5.0"
   }

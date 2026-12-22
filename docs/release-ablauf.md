@@ -44,7 +44,7 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 ### Checkliste Konten
 
 - [ ] **GPG-Key** erzeugt + auf `keys.openpgp.org` publiziert
-- [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Automation-Token erstellt
+- [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Trusted Publisher je Paket eingetragen (siehe [RELEASING.md](../RELEASING.md))
 - [ ] **VS-Marketplace-Publisher `devtank42`** angelegt (über Azure DevOps)
 - [ ] **Open-VSX-Account** registriert
 - [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl`
@@ -58,7 +58,6 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 
 Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 
-- [ ] `NPM_TOKEN`
 - [ ] `VSCE_PAT`
 - [ ] `OVSX_PAT`
 - [ ] `GPG_PRIVATE_KEY`
@@ -69,7 +68,7 @@ Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 
 > Woher jedes Token kommt, steht in [../RELEASING.md](../RELEASING.md)
 > (Abschnitt „Vorbereitung — einmalig pro Konto/Secret"). Ohne
-> `NPM_TOKEN` oder GPG-Schlüssel scheitert das Release.
+> GPG-Schlüssel scheitert das Release.
 > `VSCE_PAT`/`OVSX_PAT` sind dagegen **nicht blockierend**: fehlt eins, wird der
 > jeweilige Marktplatz mit Warnung übersprungen (`publish-vscode` bleibt grün,
 > das `.vsix` hängt am GitHub-Release). So lässt sich z. B. nur Open VSX

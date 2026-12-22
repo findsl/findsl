@@ -3,7 +3,10 @@
     <name>FinDSL</name>
     <vendor email="contact@devtank42.de" url="https://github.com/findsl/findsl">devtank42</vendor>
 
+    <!-- Beginnt englisch: JetBrains verlangt am Anfang mindestens 40 Zeichen
+         ohne Umlaute, sonst gilt das Plugin als ungültig. -->
     <description><![CDATA[
+        Language support for FinDSL, the domain-specific language for German tax law.<br/><br/>
         Sprachunterstützung für <b>FinDSL</b> — die domänenspezifische Sprache für die
         deutsche steuerliche Finanzverwaltung. Bindet den FinDSL-Language-Server über
         <a href="https://github.com/redhat-developer/lsp4ij">LSP4IJ</a> an und liefert

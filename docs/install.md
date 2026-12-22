@@ -8,6 +8,7 @@ Anwendungsfall passende.
 | Variante | Zielgruppe | Bezugsquelle |
 |---|---|---|
 | **VS Code Extension** | Steuerberater\:innen, Anwender\:innen | [GitHub Releases](https://github.com/findsl/findsl/releases) / [Open VSX](https://open-vsx.org/extension/devtank42/findsl) |
+| **IntelliJ-/JetBrains-Plugin** | Anwender\:innen von JetBrains-IDEs ab 2024.2 | [GitHub Releases](https://github.com/findsl/findsl/releases) |
 | **Natives CLI-Binary** | Kommandozeilen-Nutzung, CI-Skripte | [GitHub Releases](https://github.com/findsl/findsl/releases) |
 | **npm-Pakete** | Entwickler\:innen, eigene Tooling-Pipelines | `npm install @findsl/cli` |
 
@@ -41,6 +42,28 @@ ist für den Editorbetrieb optional.
 
 In Editoren mit [Open VSX](https://open-vsx.org/extension/devtank42/findsl)
 kannst du direkt nach `devtank42.findsl` suchen.
+
+---
+
+## IntelliJ-/JetBrains-Plugin
+
+Voraussetzung ist IntelliJ IDEA oder eine andere JetBrains-IDE ab 2024.2. Das
+Plugin baut auf [LSP4IJ](https://github.com/redhat-developer/lsp4ij) auf. Bei
+der Installation aus einer Datei wird LSP4IJ nicht automatisch mitinstalliert.
+
+1. **Einstellungen → Plugins → Marketplace** öffnen, nach `LSP4IJ` suchen und
+   das Plugin installieren.
+2. `findsl-intellij-<version>.zip` von
+   [GitHub Releases](https://github.com/findsl/findsl/releases) herunterladen.
+   Die Datei nicht entpacken.
+3. **Einstellungen → Plugins → ⚙ → Plugin von Festplatte installieren…**
+   wählen, die ZIP-Datei auswählen und die IDE neu starten.
+4. Eine `.findsl`-Datei öffnen. Beim ersten Mal lädt das Plugin den
+   Sprachserver vom passenden GitHub-Release und prüft ihn per SHA-256.
+
+Ohne Zugriff auf GitHub trägst du unter **Einstellungen → FinDSL** die Pfade
+zu Sprachserver und CLI ein. Für Linux auf ARM64 gibt es keine fertigen
+Binaries. Dort müssen beide selbst gebaut und ebenso eingetragen werden.
 
 ---
 
@@ -175,7 +198,7 @@ Das CLI schreibt **zwei Arten** von Dateien:
    Package-Pfad spiegelt das Verzeichnis (`examples/kst/grundtarif.findsl`
    → `src/main/java/kst/Grundtarif.java` + `GrundtarifImpl.java`).
 2. **Runtime-Quellen** — `src/main/java/org/findsl/runtime/*.java`
-   (15 Dateien, JDK-only, keine externen Dependencies).
+   (17 Dateien, JDK-only, keine externen Dependencies).
 
 Der Output ist ein **autonomes Java-Projekt** — kein `findsl-runtime`-JAR
 aus Maven Central nötig. Einfach mit `javac` oder Gradle/Maven kompilieren:
@@ -209,8 +232,8 @@ beim zweiten Lauf überschrieben — kein Compile-Konflikt.
 
 Alle Artefakte werden im **Lockstep** veröffentlicht — eine
 FinDSL-Version `X.Y.Z` bedeutet, dass `@findsl/core@X.Y.Z`,
-`@findsl/cli@X.Y.Z`, das `.vsix`, das Native-Binary und
-`org.findsl:findsl-runtime:X.Y.Z` zueinander passen. Mischen ist nicht
+`@findsl/cli@X.Y.Z`, das `.vsix`, das IntelliJ-Plugin und das Native-Binary
+zueinander passen. Mischen ist nicht
 unterstützt.
 
 Für Details zum Release-Prozess siehe [RELEASING.md](../RELEASING.md).

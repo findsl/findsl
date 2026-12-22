@@ -2,6 +2,12 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · Startpfeile im IntelliJ-Plugin** — Beim Öffnen einer Testdatei
+fehlten die Startpfeile gelegentlich, weil LSP4IJ die erste Anfrage abbrach.
+Das Plugin wiederholt sie jetzt. Nach Änderungen wartet es eine Sekunde, damit
+neue Testfälle ihren Pfeil erhalten. `docs/install.md` beschreibt die
+Installation in JetBrains-IDEs.
+
 **2026-12-21 · Installation und Codegenerierung** — Das VSIX bündelt den
 Sprachclient. `npm run check` baut die Web- und Editor-Pakete vor den Tests.
 Die CLI verwendet Langiums Produktionsmodus und berechnet bei getrenntem

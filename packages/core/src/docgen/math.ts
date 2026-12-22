@@ -21,9 +21,7 @@
  */
 
 import katex from 'katex';
-import type MarkdownIt from 'markdown-it';
-import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
-import type StateBlock from 'markdown-it/lib/rules_block/state_block.mjs';
+import type { MarkdownIt, StateInline, StateBlock } from 'markdown-it';
 
 // `texToPlain` lebt unter `language/`, damit auch der LSP-Hover-Renderer
 // es nutzen kann (Issue #65 Phase C). Re-Export hier, damit bestehende

@@ -39,8 +39,8 @@ export type Value =
     | ListValue;
 
 export class InterpretError extends Error {
-    constructor(message: string) {
-        super(message);
+    constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
         this.name = 'InterpretError';
     }
 }

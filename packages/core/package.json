@@ -10,6 +10,11 @@
     "directory": "packages/core"
   },
   "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    },
     "./*.js": {
       "source": "./src/*.ts",
       "types": "./out/*.d.ts",

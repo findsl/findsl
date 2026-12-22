@@ -15,18 +15,13 @@
  * Name — TS/JS-Targets kommen später ohne neues Subkommando dazu.
  */
 
-/** Zielsprachen: `java` (#7), `ts` (#99), `js` (#101, Typ-Strip des TS). */
-export type ZielSprache = 'java' | 'ts' | 'js';
-
-/** Keine weiteren Targets geplant (TS/JS-Initiative #41 abgeschlossen). */
-export const GEPLANTE_SPRACHEN = [] as const;
-
-export const UNTERSTUETZTE_SPRACHEN: ReadonlyArray<ZielSprache> = ['java', 'ts', 'js'];
-
-export function istUnterstuetzteSprache(s: string): s is ZielSprache {
-    return (UNTERSTUETZTE_SPRACHEN as ReadonlyArray<string>).includes(s);
-}
-
+export {
+    GEPLANTE_SPRACHEN, UNTERSTUETZTE_SPRACHEN, istUnterstuetzteSprache, type ZielSprache,
+} from './sprachen.js';
+export {
+    generateCode,
+    type CodegenOptions, type CodegenProblem, type GeneratedCode, type GeneratedFile,
+} from './generate.js';
 export { lowerProgram, lowerTestProgram, type LowerContext } from './lower/lower.js';
 export {
     emitJavaModuleFiles, emitJavaTestModule, emitJavaPackageFactory,

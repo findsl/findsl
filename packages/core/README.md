@@ -15,15 +15,63 @@ Codegen (Java/TS/JS).
 npm install @findsl/core
 ```
 
-## Module (Subpath-Exports)
+## Verwendung
 
-| Import | Inhalt |
+`loadProject` nimmt Dateien, Verzeichnisse (rekursiv) oder Glob-Muster.
+Es liest nur; geschrieben wird nichts.
+
+### Prüfen
+
+```js
+import { loadProject } from '@findsl/core';
+
+const project = await loadProject('examples/kst');
+for (const { file, line, col, severity, message } of project.diagnostics) {
+    console.log(`${file}:${line}:${col} ${severity} ${message}`);
+}
+console.log(`${project.files.length} Dateien geprüft`);
+```
+
+### Ausführen
+
+```js
+import { loadProject } from '@findsl/core';
+
+const project = await loadProject('examples/kst');
+for (const { file, report, loadError } of await project.check()) {
+    console.log(file, loadError?.message ?? `${report.passed}/${report.total} bestanden`);
+}
+```
+
+### Erzeugen
+
+```js
+import { loadProject } from '@findsl/core';
+
+const project = await loadProject('examples/kst');
+const { files, problems } = await project.generate('java');   // oder 'ts', 'js'
+for (const { path, content } of files) console.log(path, content.length);
+for (const { file, message } of problems) console.error(file, message);
+```
+
+Importe dürfen nur Dateien im Projektverzeichnis laden. Das ist
+`loadProject(ziele, { root })`, sonst das Arbeitsverzeichnis, wenn das Ziel
+darin liegt, sonst das Verzeichnis des Ziels.
+
+## Öffentlich und intern
+
+| Import | Status |
 |---|---|
-| `@findsl/core/language/*` | Langium-Grammatik, AST, Validator, Typsystem |
-| `@findsl/core/interpret/*` | Interpreter — bit-genaues Semantik-Orakel |
-| `@findsl/core/codegen/*` | IR + Emitter für Java / TypeScript / JavaScript |
-| `@findsl/core/docgen/*` | Dokumentation (Markdown / HTML / PDF) |
-| `@findsl/core/papgen/*` | Programmablaufpläne (DIN 66001, Mermaid) |
+| `@findsl/core` | Öffentlich, fällt unter SemVer |
+| `@findsl/core/<ordner>/<datei>.js` | Intern. Weiter importierbar, kann sich aber in jeder Version ändern |
+
+Öffentlich sind die exportierten Funktionen und Typen. Der Wortlaut von
+Meldungen und der erzeugte Code gehören nicht dazu und können sich auch in
+einer Minor-Version ändern. Fehlt dir etwas in der öffentlichen API, öffne
+bitte ein Issue.
+
+Das Paket `typescript` wird zur Laufzeit gebraucht: `generate('js')` entfernt
+damit die Typen aus dem erzeugten TypeScript.
 
 ## Lizenz
 

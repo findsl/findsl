@@ -38,6 +38,7 @@
              mit dem TeamCity-Reporter; IntelliJ rendert die Service Messages
              nativ als Test-Baum. Der Producer bietet „Run" im Kontext einer
              .findsl-Datei an. -->
+        <programRunner implementation="org.findsl.intellij.FinDslTestRunner" order="first"/>
         <configurationType implementation="org.findsl.intellij.FinDslTestRunConfigurationType"/>
         <runConfigurationProducer implementation="org.findsl.intellij.FinDslTestRunConfigurationProducer"/>
 

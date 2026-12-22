@@ -16,6 +16,7 @@ import com.intellij.util.io.HttpRequests
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.CancellationException
 
 /**
  * Lazy-Download-Distribution der nativen Binaries (ADR #243 §4 Stufe 3/4).
@@ -28,8 +29,7 @@ import java.nio.file.StandardCopyOption
  * eingebetteten, mitversionierten Hashes** (ein manipuliertes Asset wird
  * abgelehnt) und legt es versioniert in den per-User-Cache.
  *
- * Synchron (vom LSP-Start-Thread, NICHT EDT) — der Server braucht das Binary
- * vor dem Start; ~118 MB werden mit Fortschritt + Notification angezeigt.
+ * Synchron im Hintergrund beim Start von Sprachserver oder CLI.
  */
 object FinDslBinaryDownloader {
     private val LOG = logger<FinDslBinaryDownloader>()
@@ -83,8 +83,9 @@ object FinDslBinaryDownloader {
         Files.createDirectories(cacheDir)
         FinDslNativeBinary.restrictToOwner(cacheDir)
         val url = "$RELEASE_BASE/v$version/$asset"
+        val name = if (asset.startsWith("findsl-lsp-")) "Sprachserver" else "Kommandozeile"
         notify(
-            "FinDSL: lade Sprachserver-Binary",
+            "FinDSL: lade $name",
             "$asset (v$version) wird einmalig vom Release geladen …",
             NotificationType.INFORMATION,
         )
@@ -95,6 +96,7 @@ object FinDslBinaryDownloader {
                 .productNameAsUserAgent()
                 .saveToFile(tmp.toFile(), ProgressManager.getInstance().progressIndicator)
 
+            ProgressManager.checkCanceled()
             val actualSha = BinaryAssets.sha256Hex(tmp)
             if (!actualSha.equals(expectedSha, ignoreCase = true)) {
                 throw IllegalStateException(
@@ -102,13 +104,15 @@ object FinDslBinaryDownloader {
                         + "überein ($actualSha ≠ $expectedSha) — Asset abgelehnt.",
                 )
             }
+            ProgressManager.checkCanceled()
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
             FinDslNativeBinary.restrictToOwner(target) // setzt zugleich das Owner-Execute-Bit
             return target
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            runCatching { Files.deleteIfExists(tmp) }
             notify(
-                "FinDSL: Sprachserver-Binary nicht verfügbar",
+                "FinDSL: $name nicht verfügbar",
                 "$asset konnte nicht geladen/verifiziert werden. In abgeschotteten Netzen "
                     + "den Pfad unter Einstellungen → FinDSL eintragen.",
                 NotificationType.ERROR,
@@ -119,6 +123,8 @@ object FinDslBinaryDownloader {
                     + "Einstellungen → FinDSL eintragen.",
                 e,
             )
+        } finally {
+            runCatching { Files.deleteIfExists(tmp) }
         }
     }
 

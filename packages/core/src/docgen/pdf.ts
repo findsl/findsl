@@ -34,8 +34,7 @@ function cjsDefault<T>(mod: unknown): T {
         ? (m.default as T)
         : (mod as T));
 }
-import MarkdownIt from 'markdown-it';
-import type Token from 'markdown-it/lib/token.mjs';
+import MarkdownIt, { type Token } from 'markdown-it';
 import type {
     TDocumentDefinitions, Content, CustomTableLayout, TableCell,
 } from 'pdfmake/interfaces.js';
@@ -228,7 +227,7 @@ function inlineSpans(children: ReadonlyArray<Token>): Content[] {
             case 'strong_close': bold = false; break;
             case 'em_open': italic = true; break;
             case 'em_close': italic = false; break;
-            case 'link_open': link = t.attrGet('href') ?? undefined; break;
+            case 'link_open': link = t.attrGet('href')?.toString(); break;
             case 'link_close': link = undefined; break;
             case 'softbreak': out.push({ text: ' ' }); break;
             case 'hardbreak': out.push({ text: '\n' }); break;
@@ -342,7 +341,7 @@ function inlineAtoms(children: ReadonlyArray<Token>, base: number): Atom[] {
             case 'strong_close': bold = false; break;
             case 'em_open': italic = true; break;
             case 'em_close': italic = false; break;
-            case 'link_open': link = t.attrGet('href') ?? undefined; break;
+            case 'link_open': link = t.attrGet('href')?.toString(); break;
             case 'link_close': link = undefined; break;
             case 'softbreak': atoms.push({ k: 'space', w: measure(' ', st(false), base) }); break;
             case 'hardbreak': atoms.push({ k: 'br' }); break;

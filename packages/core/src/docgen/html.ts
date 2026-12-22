@@ -10,7 +10,7 @@
  * (passt zum Lean/Audit-Ethos des Projekts).
  */
 
-import MarkdownIt from 'markdown-it';
+import MarkdownIt, { type MarkdownIt as MarkdownParser } from 'markdown-it';
 import type { DocModel } from './model.js';
 import { renderMarkdown, kopfMarkdown, slug, groupDecls } from './markdown.js';
 import { tokenizeFindsl } from './findsl-tokens.js';
@@ -44,7 +44,7 @@ function highlightFindsl(code: string): string {
     ).join('');
 }
 
-function md(): MarkdownIt {
+function md(): MarkdownParser {
     const m = new MarkdownIt({ html: false, linkify: true, typographer: false });
     const ids: string[] = [];
     m.core.ruler.push('collect-heading-ids', (state) => {

@@ -52,7 +52,6 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/katex": "0.16.8",
-    "@types/markdown-it": "14.1.2",
     "@types/node": "26.6.12",
     "@types/pdfmake": "0.3.3",
     "@vitest/coverage-v8": "5.1.2",

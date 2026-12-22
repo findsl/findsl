@@ -16,6 +16,12 @@
   "prHourlyLimit": 0,
   "packageRules": [
     {
+      "description": "Für Entwicklung, CI und Release gilt JDK 21 (ADR9). Updates innerhalb der 21er-Reihe bleiben zulässig.",
+      "matchDatasources": ["java-version"],
+      "matchPackageNames": ["java-jdk"],
+      "allowedVersions": "/^21([.]|$)/"
+    },
+    {
       "description": "GitHub Actions minor/patch/digest SHA-Bumps (gruppiert). Hält die SHA-Pins in ci.yml/cla.yml/renovate*.yml aktuell — siehe Pin-Hinweis in cla.yml.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],

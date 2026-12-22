@@ -85,7 +85,7 @@ body:
     id: environment
     attributes:
       label: Umgebung
-      description: OS, Node-Version (Toolchain benötigt Node 21+), Editor (falls LSP betroffen).
+      description: OS, Node-Version (mindestens 22.22.2), Editor (falls LSP betroffen).
       placeholder: |
         - OS: Ubuntu 24.04
         - Node: v22.x

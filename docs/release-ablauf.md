@@ -88,6 +88,12 @@ Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 > Plugin-`.zip` aus dem GitHub-Release einmalig über die Marketplace-Web-Oberfläche
 > hoch; ab dann veröffentlicht `publishPlugin` jede Folgeversion automatisch.
 
+### Optional: Freigabe vor der Veröffentlichung
+
+- [ ] Umgebung `release` unter `Settings → Environments` mit dir als Prüfer
+      angelegt. Das Release hält dann vor der ersten Veröffentlichung an, bis du
+      es freigibst. Details: [../RELEASING.md](../RELEASING.md).
+
 ### Empfehlung: erst ein Dry-Run
 
 Bevor du das erste echte Release machst, prüfe die Pipeline **ohne**

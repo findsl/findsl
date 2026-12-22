@@ -20,7 +20,7 @@ import * as path from 'node:path';
 const GLOB_MAGIC = /[*?[\]{}]/;
 
 /**
- * `fs.glob` ist Node-≥22-Core (Runtime hier: Node 24). Der gepinnte
+ * `fs.glob` ist Node-≥22-Core (Mindestversion: `engines`). Der gepinnte
  * `@types/node` deklariert es noch nicht — daher typsicher gekapselt
  * statt eines Dependency-Bumps.
  */

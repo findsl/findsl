@@ -40,3 +40,30 @@ export function browserAlias(pkgDir) {
         'pdfkit': shim('empty.ts'),
     };
 }
+
+/**
+ * Optionen des Release-Bundles. Auch Grundlage der Fremdlizenz-Hinweise
+ * (`scripts/license-files.mjs`), damit diese genau den Bundle-Inhalt nennen.
+ */
+export function webBuildOptions(pkgDir) {
+    return {
+        absWorkingDir: pkgDir,
+        // worker = Laufzeit (LSP + check/generate); index = `.`-Export (nur Typen,
+        // die .d.ts liefert tsc separat im build:web).
+        entryPoints: { worker: 'src/worker.ts', index: 'src/index.ts' },
+        bundle: true,
+        format: 'esm',
+        platform: 'browser',
+        target: 'es2022',
+        outdir: 'dist',
+        // Code-Splitting: lazy `import()` (z. B. typescript für js, später
+        // pdfmake/mathjax für pdf) landet in eigenen Chunks statt im Worker.
+        splitting: true,
+        chunkNames: 'chunks/[name]-[hash]',
+        metafile: true,
+        logLevel: 'warning',
+        // Alias-Map (node:-Shims + pdfmake/pdfkit-Stubs), geteilt mit dem
+        // Bundle-Test (Issue #136).
+        alias: browserAlias(pkgDir),
+    };
+}

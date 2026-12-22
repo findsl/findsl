@@ -65,16 +65,13 @@ on:
         default: ''
         type: string
 
+# Mehr Rechte haben nur `release` (contents: write) und `npm` (id-token: write).
 permissions:
-  contents: write   # GH-Release erzeugen + Assets hochladen
-  id-token: write   # npm Sigstore-Provenance via OIDC
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  NODE_VERSION: '24'
 
 jobs:
   # -------------------------------------------------------------------------
@@ -100,7 +97,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
       - name: Resolve version + dry-run
@@ -182,7 +179,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
@@ -209,7 +206,15 @@ jobs:
         working-directory: apps/vscode
         run: |
           set -euo pipefail
-          npx --yes @vscode/vsce package --no-dependencies --out "../../findsl-${VERSION}.vsix"
+          npx --no -- vsce package --no-dependencies --out "../../findsl-${VERSION}.vsix"
+
+      - name: Check license files in .vsix (#94)
+        run: |
+          set -euo pipefail
+          # `vsce` benennt LICENSE in LICENSE.txt um.
+          for f in LICENSE.txt LICENSE-COMMERCIAL.md NOTICE THIRD-PARTY-NOTICES.txt; do
+            unzip -l "findsl-${VERSION}.vsix" "extension/$f"
+          done
 
       - name: Test .vsix in VS Code (#100)
         env:
@@ -268,7 +273,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
@@ -290,17 +295,20 @@ jobs:
       - name: Test LSP binary (#100)
         run: npx vitest run packages/core/test/lsp-stdio-smoke.test.ts packages/core/test/lsp-pruefe-lauf.test.ts
 
+      # LICENSE, LICENSE-COMMERCIAL.md, NOTICE und die Lizenzen der Fremdpakete
+      # samt Node.js; bricht ab, wenn etwas fehlt (#94).
+      - name: Stage license files
+        shell: bash
+        run: node scripts/license-files.mjs "findsl-${VERSION}-${TARGET}" --third-party --node
+
       - name: Pack archive (POSIX)
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
           set -euo pipefail
           STAGE="findsl-${VERSION}-${TARGET}"
-          mkdir -p "$STAGE"
-          cp packages/cli/dist/findsl "$STAGE/"
+          cp packages/cli/dist/findsl README.md "$STAGE/"
           # AFM-Metriken sind seit #121 ins Binary eingebettet — kein dist/data mehr.
-          if [ -f README.md ]; then cp README.md "$STAGE/"; fi
-          if [ -f LICENSE-COMMERCIAL.md ]; then cp LICENSE-COMMERCIAL.md "$STAGE/"; fi
           tar -czf "$STAGE.tar.gz" "$STAGE"
           shasum -a 256 "$STAGE.tar.gz" > "$STAGE.tar.gz.sha256"
 
@@ -310,11 +318,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $stage = "findsl-$env:VERSION-$env:TARGET"
-          New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item packages/cli/dist/findsl.exe $stage/
+          Copy-Item packages/cli/dist/findsl.exe, README.md $stage/
           # AFM-Metriken sind seit #121 ins Binary eingebettet — kein dist/data mehr.
-          if (Test-Path README.md) { Copy-Item README.md $stage/ }
-          if (Test-Path LICENSE-COMMERCIAL.md) { Copy-Item LICENSE-COMMERCIAL.md $stage/ }
           Compress-Archive -Path $stage -DestinationPath "$stage.zip"
           $hash = (Get-FileHash -Algorithm SHA256 "$stage.zip").Hash.ToLower()
           "$hash  $stage.zip" | Out-File -FilePath "$stage.zip.sha256" -Encoding ascii
@@ -367,6 +372,16 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # Für das Plugin, das die rohen Binaries nachlädt, und als Release-Asset.
+      - name: Upload third-party notices
+        if: matrix.target == 'linux-x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: findsl-${{ needs.prepare.outputs.version }}-linux-x64/THIRD-PARTY-NOTICES.txt
+          retention-days: 14
+          if-no-files-found: error
+
   # -------------------------------------------------------------------------
   # `intellij` — IntelliJ-Plugin bauen (+ gated sign), #244
   #
@@ -391,7 +406,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
       - name: Set up JDK 21
@@ -420,9 +435,21 @@ jobs:
           cat apps/intellij/src/main/resources/binaries/checksums.json
           echo "::endgroup::"
 
+      - name: Download third-party notices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
+
       - name: Build plugin
         working-directory: apps/intellij
         run: ./gradlew buildPlugin --no-daemon --console=plain --stacktrace
+
+      - name: Check license files in plugin (#94)
+        run: |
+          set -euo pipefail
+          for f in LICENSE LICENSE-COMMERCIAL.md NOTICE THIRD-PARTY-NOTICES.txt; do
+            unzip -l "apps/intellij/build/distributions/findsl-intellij-${VERSION}.zip" "findsl-intellij/$f"
+          done
 
       - name: Sign plugin (nur mit Zertifikat-Secret, #245)
         if: needs.prepare.outputs.dry_run == 'false'
@@ -475,6 +502,12 @@ jobs:
   npm:
     needs: [prepare, verify, vsix, binaries, intellij]
     runs-on: ubuntu-latest
+    # Freigabe vor der ersten Veröffentlichung (#95): Alles Weitere wartet auf
+    # diesen Job. Greift, sobald die Umgebung `release` Prüfer hat.
+    environment: ${{ needs.prepare.outputs.dry_run == 'false' && 'release' || '' }}
+    permissions:
+      contents: read
+      id-token: write   # npm Sigstore-Provenance via OIDC
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
@@ -486,7 +519,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
           registry-url: 'https://registry.npmjs.org'
 
@@ -503,7 +536,18 @@ jobs:
         run: |
           set -euo pipefail
           for pkg in $PACKAGES; do
-            npm pack --dry-run -w "@findsl/$pkg"
+            npm pack --dry-run --json -w "@findsl/$pkg" > pack.json
+            jq -r '.. | objects | .path? // empty' pack.json > pack.txt
+            echo "@findsl/$pkg: $(wc -l < pack.txt) Dateien"
+            # Pflichtdateien (#94); core und web betten Fremdpakete ein.
+            required="LICENSE LICENSE-COMMERCIAL.md NOTICE README.md package.json"
+            case "$pkg" in core|web) required="$required THIRD-PARTY-NOTICES.txt" ;; esac
+            for f in $required; do
+              if ! grep -qx "$f" pack.txt; then
+                echo "::error::@findsl/$pkg enthält $f nicht."
+                exit 1
+              fi
+            done
           done
 
       - name: Publish all packages
@@ -536,6 +580,8 @@ jobs:
   release:
     needs: [prepare, npm, vsix, binaries, intellij]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # GitHub-Release anlegen + Assets hochladen
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -559,11 +605,14 @@ jobs:
           find artifacts/raw-binary-* -type f -exec cp {} release/ \;
           # Checksums-Manifest mit ins Release (Transparenz + manuelle Verifikation).
           cp artifacts/intellij-plugin/checksums.json "release/findsl-binaries-checksums-v${VERSION}.json"
+          # Die rohen Binaries haben kein Archiv, das Lizenzhinweise enthält (#94).
+          cp artifacts/third-party-notices/THIRD-PARTY-NOTICES.txt "release/findsl-third-party-notices-v${VERSION}.txt"
           # Agent Skills (skills/findsl-author …) als eigenes Release-Asset
           # mitliefern — Endnutzer installieren es in ihren Agenten (Claude
           # Code / OpenCode / Codex). Landet via *.zip-Glob in SHA256SUMS.
           if [ -d skills ]; then
             ( cd skills && zip -qr "../release/findsl-skills-v${VERSION}.zip" . )
+            zip -q "release/findsl-skills-v${VERSION}.zip" LICENSE LICENSE-COMMERCIAL.md NOTICE
           fi
           cd release
           # SHA256SUMS über ALLE Release-Assets (inkl. rohe Binaries + Plugin-zip),
@@ -614,10 +663,18 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
+          cache: npm
+
+      # `vsce` und `ovsx` in der Version aus dem Lockfile (#95).
+      - name: Install dependencies
+        run: npm ci
 
       - name: Download .vsix
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -638,7 +695,7 @@ jobs:
             echo "::warning::VSCE_PAT nicht gesetzt — VS-Code-Marketplace-Publish uebersprungen. .vsix haengt am GitHub-Release, Open VSX wird separat publiziert."
             exit 0
           fi
-          npx --yes @vscode/vsce publish --no-dependencies --packagePath "findsl-${VERSION}.vsix"
+          npx --no -- vsce publish --no-dependencies --packagePath "findsl-${VERSION}.vsix"
 
       - name: Publish to Open VSX
         if: '!cancelled()'   # unabhängig vom Marketplace-Schritt
@@ -651,7 +708,7 @@ jobs:
             echo "::warning::OVSX_PAT nicht gesetzt — Open-VSX-Publish uebersprungen. Das .vsix haengt am GitHub-Release."
             exit 0
           fi
-          npx --yes ovsx publish "findsl-${VERSION}.vsix" -p "$OVSX_PAT"
+          npx --no -- ovsx publish "findsl-${VERSION}.vsix" -p "$OVSX_PAT"
 
   # -------------------------------------------------------------------------
   # `publish-intellij` — JetBrains Marketplace, #244
@@ -679,6 +736,11 @@ jobs:
         with:
           name: intellij-plugin
           path: intellij-plugin
+
+      - name: Download third-party notices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
 
       - name: Restore checksums manifest
         run: |
@@ -724,6 +786,7 @@ jobs:
     needs: [prepare, release]
     if: needs.prepare.outputs.dry_run == 'false'
     runs-on: ubuntu-latest
+    permissions: {}   # nutzt nur WEBSITE_DISPATCH_TOKEN
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:

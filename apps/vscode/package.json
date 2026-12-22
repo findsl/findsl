@@ -135,7 +135,7 @@
     "onLanguage:findsl"
   ],
   "scripts": {
-    "vscode:prepublish": "cd ../.. && npm run langium:generate && npm run build && npm run bundle"
+    "vscode:prepublish": "cd ../.. && npm run langium:generate && npm run build && npm run bundle && node scripts/license-files.mjs apps/vscode --third-party"
   },
   "dependencies": {
     "@findsl/core": "1.2.0",

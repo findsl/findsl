@@ -23,7 +23,7 @@ afterAll(() => { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
 
 function packageVsix(): string {
     const vsix = join(dir, 'findsl.vsix');
-    execFileSync('npx', ['--yes', '@vscode/vsce', 'package', '--no-dependencies', '--out', vsix],
+    execFileSync('npx', ['--no', '--', 'vsce', 'package', '--no-dependencies', '--out', vsix],
         { cwd: app, stdio: 'pipe', shell: process.platform === 'win32' });
     return vsix;
 }

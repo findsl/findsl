@@ -44,6 +44,15 @@ apps/intellij/src/main/resources/binaries/
 # Die kuratierte <slug>-doku.kopf.md (Input) liegt AUSSERHALB out/.
 examples/**/out/
 
+# --- Lizenzdateien, beim Packen erzeugt (scripts/license-files.mjs, #94) ---
+/packages/*/LICENSE
+/packages/*/LICENSE-COMMERCIAL.md
+/packages/*/NOTICE
+/apps/vscode/LICENSE
+/apps/vscode/LICENSE-COMMERCIAL.md
+/apps/vscode/NOTICE
+THIRD-PARTY-NOTICES.txt
+
 # --- Verpackte VS-Code-Extension ---
 *.vsix
 

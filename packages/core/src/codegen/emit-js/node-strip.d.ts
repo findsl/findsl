@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 /**
- * Typ-Augmentation für `node:module.stripTypeScriptTypes` (Node ≥ 22.13 /
- * Repo-Standard Node 24). Das Repo pinnt aktuell `@types/node@20`, das die
- * (in Node 24 vorhandene, dort noch experimentelle) API noch nicht kennt
+ * Typ-Augmentation für `node:module.stripTypeScriptTypes` (Node ≥ 22.13).
+ * Das Repo pinnt aktuell `@types/node@20`, das die
+ * (noch experimentelle) API noch nicht kennt
  * → minimale, mergende Modul-Augmentation statt eines breiten
  * `@types/node`-Bumps. Bei einem späteren Bump auf `@types/node@≥22.13`
  * kann diese Datei entfallen.

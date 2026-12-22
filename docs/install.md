@@ -165,7 +165,7 @@ sich damit unabhängig prüfen.
 
 ## npm-Paket
 
-Für die npm-CLI ist Node.js ab 22.12.0 erforderlich.
+Die npm-CLI läuft mit Node.js 22 (ab 22.22.2), 24 (ab 24.15.0) und 26.
 
 ```bash
 # Global als CLI

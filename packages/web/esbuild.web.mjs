@@ -12,32 +12,11 @@ import * as esbuild from 'esbuild';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browserAlias } from './esbuild.shared.mjs';
+import { webBuildOptions } from './esbuild.shared.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// worker = Laufzeit (LSP + check/generate); index = `.`-Export (nur Typen,
-// die .d.ts liefert tsc separat im build:web).
-const entryPoints = { worker: 'src/worker.ts', index: 'src/index.ts' };
-
-const result = await esbuild.build({
-    absWorkingDir: __dirname,
-    entryPoints,
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    target: 'es2022',
-    outdir: 'dist',
-    // Code-Splitting: lazy `import()` (z. B. typescript für js, später
-    // pdfmake/mathjax für pdf) landet in eigenen Chunks statt im Worker.
-    splitting: true,
-    chunkNames: 'chunks/[name]-[hash]',
-    metafile: true,
-    logLevel: 'warning',
-    // Alias-Map (node:-Shims + pdfmake/pdfkit-Stubs) zentral in
-    // esbuild.shared.mjs — geteilt mit dem Bundle-Test (Issue #136).
-    alias: browserAlias(__dirname),
-});
+const result = await esbuild.build(webBuildOptions(__dirname));
 
 // --- Editor-Assets für Konsumenten (z. B. findsl/website-Playground) ---
 // TextMate-Grammatik + language-configuration mitliefern, damit ein Monaco-

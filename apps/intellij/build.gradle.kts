@@ -172,6 +172,16 @@ val embedCliBinary by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("generated-resources/cli"))
 }
 
+// Lizenzdateien neben `lib/` ins Plugin-Zip legen (#94). Die Hinweise zu
+// Fremdpaketen betreffen die nachgeladenen Binaries; das Release erzeugt sie mit
+// `scripts/license-files.mjs`, lokal fehlen sie ohne Folgen.
+tasks.prepareSandbox {
+    from(rootDir.parentFile.parentFile) {
+        include("LICENSE", "LICENSE-COMMERCIAL.md", "NOTICE", "THIRD-PARTY-NOTICES.txt")
+        into(pluginName)
+    }
+}
+
 sourceSets {
     named("main") {
         resources.srcDir(layout.buildDirectory.dir("generated-resources"))

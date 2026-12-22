@@ -70,6 +70,12 @@
       "allowedVersions": "<1.86.0"
     },
     {
+      "description": "@findsl/core muss denselben chevrotain-Bereich wie Langium verwenden. Sonst installiert npm beim Nutzer zwei Versionen, und die CLI bricht ab (Fehler in 1.3.0). Beim Langium-Update von Hand angleichen, versionsangaben.test.ts prüft das.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["chevrotain"],
+      "enabled": false
+    },
+    {
       "description": "Langium 4.5 verwendet vscode-languageserver 11. Der VS-Code-Client bleibt bis zur Anpassung der Extension auf Version 9.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["vscode-languageclient"],

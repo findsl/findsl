@@ -14,6 +14,6 @@
 
 import { main } from './program.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 
 void main(process.argv, VERSION);

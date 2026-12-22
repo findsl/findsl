@@ -3,7 +3,7 @@
 
 /**
  * Versionsangaben, die Renovate nur an einer Stelle ändert, müssen an den
- * anderen nachgezogen werden: Node.js (#96) und der Monaco-Stack (#102).
+ * anderen nachgezogen werden: Node.js (#96), der Monaco-Stack (#102) und chevrotain.
  */
 
 import * as fs from 'node:fs';
@@ -41,6 +41,15 @@ describe('Node.js-Versionen (#96)', () => {
         for (const file of ['README.md', 'docs/06-build-test-workflow.md']) {
             expect(read(file), file).toContain(`Node.js ${major}`);
         }
+    });
+});
+
+describe('Gemeinsame Abhängigkeiten mit Langium', () => {
+    it('core verlangt denselben chevrotain-Bereich', () => {
+        // Sonst liegen beim Nutzer zwei Versionen nebeneinander, und Langium
+        // erkennt die Objekte der anderen nicht (1.3.0: Endlosrekursion).
+        expect(json('packages/core/package.json').dependencies.chevrotain)
+            .toBe(json('node_modules/langium/package.json').dependencies.chevrotain);
     });
 });
 

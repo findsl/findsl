@@ -36,13 +36,27 @@ Die folgenden GitHub-Repo-Secrets müssen unter
 
 | Secret | Quelle |
 |---|---|
-| `NPM_TOKEN` | `npmjs.com/settings/<user>/tokens` → „Automation"-Token, Scope `@findsl` |
 | `VSCE_PAT` | Azure DevOps → User Settings → PAT, Scope `Marketplace (Manage)` |
 | `OVSX_PAT` | `open-vsx.org/user-settings/tokens` |
 | `GPG_PRIVATE_KEY` | `gpg --armor --export-secret-keys <key-id>` (vollständiger ASCII-Block) |
 | `GPG_PASSPHRASE` | Passphrase des GPG-Keys |
 | `JETBRAINS_PUBLISH_TOKEN` | JetBrains Marketplace → Vendor-Profil → Token (optional) |
 | `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`, `JETBRAINS_PRIVATE_KEY_PASSWORD` | Zertifikat für die Plugin-Signierung (optional) |
+
+### npm: Trusted Publishing statt Token
+
+npm nimmt die Pakete ohne Token an, weil jedes Paket den Workflow als Trusted
+Publisher kennt (seit 1.3.0). Ein neues Paket braucht den Eintrag einmalig, nach
+seiner ersten Veröffentlichung von Hand:
+
+```bash
+npx --yes npm@11.21.3 trust github @findsl/<paket> --file release.yml \
+  --repo findsl/findsl --env release --allow-publish
+```
+
+Workflow-Datei und Umgebung müssen genau so heißen wie in `release.yml`. Ein
+Eintrag ohne Veröffentlichung verfällt nach zwei Tagen. Das Secret `NPM_TOKEN`
+wird nicht mehr gebraucht.
 
 ### Freigabe vor der Veröffentlichung (empfohlen)
 
@@ -53,8 +67,6 @@ sich einstellen:
 - **Required reviewers:** Das Release wartet nach allen Prüfungen und Builds auf
   eine Freigabe. Alle weiteren Veröffentlichungen folgen erst danach.
 - **Deployment branches and tags:** nur Tags `v*`.
-- **`NPM_TOKEN`** als Umgebungs-Secret statt als Repo-Secret. Dann kommt kein
-  anderer Workflow an das Token.
 
 Ohne Einstellungen läuft das Release ohne Halt durch. Ein Dry-Run nutzt die
 Umgebung nicht.

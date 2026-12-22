@@ -21,7 +21,7 @@ import { TS_RUNTIME_FILES } from './emit-ts/runtime-files-ts.generated.js';
 import type { IrModule } from './ir/nodes.js';
 import { lowerProgram, lowerTestProgram, type LowerContext } from './lower/lower.js';
 import { deriveClassName, derivePackage, isTestFile } from './path-naming.js';
-import type { ZielSprache } from './sprachen.js';
+import type { TargetLanguage } from './sprachen.js';
 
 export interface GeneratedFile {
     /** `test` gehört ins Test-Ausgabeverzeichnis, alles andere ins Hauptverzeichnis. */
@@ -44,7 +44,7 @@ export interface GeneratedCode {
 }
 
 export interface CodegenOptions {
-    readonly language: ZielSprache;
+    readonly language: TargetLanguage;
     /** Absolut. Verzeichnisse darunter werden zu Packages (ADR8). */
     readonly baseDir: string;
     /** Bestimmen die relativen Importe der Tests, wenn sie sich unterscheiden. */
@@ -141,7 +141,7 @@ export function generateCode(
 }
 
 function emitModule(
-    ir: IrModule, language: ZielSprache,
+    ir: IrModule, language: TargetLanguage,
 ): ReadonlyArray<{ name: string; content: string }> {
     if (language === 'java') {
         const f = emitJavaModuleFiles(ir);
@@ -271,7 +271,7 @@ function testImportRewriter(
     };
 }
 
-function runtimeFiles(language: ZielSprache): GeneratedFile[] {
+function runtimeFiles(language: TargetLanguage): GeneratedFile[] {
     const sources = language === 'java' ? JAVA_RUNTIME_FILES
         : language === 'js' ? stripRuntimeToJs(TS_RUNTIME_FILES) : TS_RUNTIME_FILES;
     const out = sources.map((f): GeneratedFile => (

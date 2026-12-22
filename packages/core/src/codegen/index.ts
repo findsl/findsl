@@ -16,7 +16,7 @@
  */
 
 export {
-    GEPLANTE_SPRACHEN, UNTERSTUETZTE_SPRACHEN, istUnterstuetzteSprache, type ZielSprache,
+    GEPLANTE_SPRACHEN, UNTERSTUETZTE_SPRACHEN, istUnterstuetzteSprache, type TargetLanguage,
 } from './sprachen.js';
 export {
     generateCode,

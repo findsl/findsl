@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { loadProject, ProjectError, type Project, type ZielSprache } from '../../src/index.js';
+import { loadProject, ProjectError, type Project, type TargetLanguage } from '../../src/index.js';
 
 const FN = 'fn Doppelt(x: Ganzzahl): Ganzzahl = x * 2\n';
 const importing = (name: string, source: string): string =>
@@ -92,7 +92,7 @@ prüfe "x" { testfall "lang" { Fib(40) == 1 } }
 });
 
 describe('generate', () => {
-    const generate = async (language: ZielSprache = 'java', options = {}) => {
+    const generate = async (language: TargetLanguage = 'java', options = {}) => {
         const { files, problems } = await (await loadProject(dir, { root: dir })).generate(language, options);
         return {
             paths: files.filter((f) => f.kind !== 'runtime').map((f) => `${f.kind}:${f.path}`),

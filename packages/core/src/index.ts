@@ -19,4 +19,4 @@ export {
     type ProjectDiagnostic,
 } from './project/project.js';
 export type { PruefeReport, TestfallReport, TestfallStatus } from './interpret/pruefe.js';
-export type { CodegenProblem, GeneratedCode, GeneratedFile, ZielSprache } from './codegen/index.js';
+export type { CodegenProblem, GeneratedCode, GeneratedFile, TargetLanguage } from './codegen/index.js';

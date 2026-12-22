@@ -6,7 +6,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Command } from 'commander';
-import type { GeneratedFile, ZielSprache } from '@findsl/core';
+import type { GeneratedFile, TargetLanguage } from '@findsl/core';
 import { istUnterstuetzteSprache, UNTERSTUETZTE_SPRACHEN } from '@findsl/core/codegen/sprachen.js';
 import { CliError, disp, loadTargets, printDiagnostics } from '../shared.js';
 
@@ -76,7 +76,7 @@ async function run(basisverzeichnis: string, options: Options): Promise<number> 
 }
 
 function printSummary(
-    files: ReadonlyArray<GeneratedFile>, lang: ZielSprache, outDir: string, testOutDir: string,
+    files: ReadonlyArray<GeneratedFile>, lang: TargetLanguage, outDir: string, testOutDir: string,
 ): void {
     const count = (kind: GeneratedFile['kind']): number =>
         files.filter((f) => f.kind === kind).length;

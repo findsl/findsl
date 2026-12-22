@@ -12,7 +12,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { AstUtils, URI, type LangiumDocument } from 'langium';
 import { NodeFileSystem } from 'langium/node';
-import type { GeneratedCode, ZielSprache } from '../codegen/index.js';
+import type { GeneratedCode, TargetLanguage } from '../codegen/index.js';
 import { withTimeLimit } from '../interpret/interpreter.js';
 import {
     loadModuleGraph,
@@ -89,7 +89,7 @@ export interface Project {
     /** Führt die `prüfe`-Blöcke aller Dateien aus. */
     check(options?: { readonly timeoutMs?: number }): Promise<ReadonlyArray<FileCheck>>;
     /** Erzeugt Code, ohne etwas zu schreiben. Fehlerhafte Dateien fehlen darin. */
-    generate(language: ZielSprache, options?: GenerateOptions): Promise<GeneratedCode>;
+    generate(language: TargetLanguage, options?: GenerateOptions): Promise<GeneratedCode>;
 }
 
 /** Ungültige Angabe beim Laden, zum Beispiel ein fehlendes Projektverzeichnis. */
@@ -200,7 +200,7 @@ export class SourceProject implements Project {
         return out;
     }
 
-    async generate(language: ZielSprache, options: GenerateOptions = {}): Promise<GeneratedCode> {
+    async generate(language: TargetLanguage, options: GenerateOptions = {}): Promise<GeneratedCode> {
         // Erst hier laden: der Codegen zieht den TypeScript-Compiler nach.
         const { generateCode } = await import('../codegen/index.js');
         const modules: LoadedModule[] = [];

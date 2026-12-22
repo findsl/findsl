@@ -5,6 +5,7 @@
 
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask.FailureLevel
 
 plugins {
     kotlin("jvm") version "2.5.0"
@@ -79,6 +80,13 @@ intellijPlatform {
     // `verifyPlugin`: älteste unterstützte und eine aktuelle IDE (#85). Ab
     // 2025.3 gibt es IntelliJ IDEA nur noch als gemeinsame Ausgabe.
     pluginVerification {
+        // INTERNAL_API_USAGES fehlt bewusst: der Gutter-Listener braucht
+        // `LSPFileSupport` aus LSP4IJ, das dort als intern markiert ist. Fällt
+        // die Klasse weg, meldet das COMPATIBILITY_PROBLEMS.
+        failureLevel = listOf(
+            FailureLevel.COMPATIBILITY_PROBLEMS,
+            FailureLevel.OVERRIDE_ONLY_API_USAGES,
+        )
         ides {
             create(
                 IntelliJPlatformType.IntellijIdeaCommunity,

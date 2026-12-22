@@ -97,7 +97,9 @@ Hover, Diagnosen, Gehe-zu-Definition, Rename und Formatierung sind aktiv.
 
 - **CodeLens „▶ N Testfälle ausführen"** über jedem `prüfe`-Block (führt den
   ganzen Block aus).
-- **Run-Gutter-Icon** links pro `testfall` (führt genau diesen Testfall aus).
+- **Startpfeil** links neben jedem `testfall` (führt genau diesen Testfall aus).
+  Die Pfeile erscheinen, sobald der Sprachserver die Datei verarbeitet hat.
+  Nach einer Änderung aktualisieren sie sich automatisch.
 
 Beide gehen über das Server-Kommando `findsl.pruefe.run`; das Ergebnis erscheint
 als Notification, fehlgeschlagene Testfälle als Annotation.
@@ -118,10 +120,6 @@ als Notification, fehlgeschlagene Testfälle als Annotation.
 
 ## Bekannte Einschränkungen
 
-- **Gutter-Icons aktualisieren sich beim Öffnen der Datei:** Werden Testfälle
-  hinzugefügt/entfernt, erscheinen/verschwinden die Icons erst beim erneuten
-  Öffnen. (Bestehende Icons wandern bei Edits korrekt mit.) Ein Live-Refresh ist
-  als Folge geplant.
 - **§-/`@Quelle`-Links (documentLink):** Cmd/Ctrl+Click öffnet die Norm im
   Browser, aber der Mauszeiger wird beim Hover nicht zur Hand. LSP4IJ rendert
   documentLinks PSI-gebunden (`ExternalAnnotator` + `GotoDeclarationHandler`);

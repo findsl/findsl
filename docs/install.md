@@ -26,10 +26,6 @@ Anwendungsfall passende.
 Die Erweiterung `devtank42.findsl` enthält den Sprachserver. Ein separates CLI
 ist für den Editorbetrieb optional.
 
-> **Version 1.2.0** enthält keinen Sprachclient. Bei dieser Version fehlen
-> trotz erfolgreicher Installation die Sprachfunktionen. Verwende bis zum
-> Update die [CLI](#npm-paket) oder den [Entwicklungsstart](../README.md#editoren--installation).
-
 1. Die VSIX-Datei von [GitHub Releases](https://github.com/findsl/findsl/releases)
    herunterladen und im Downloadverzeichnis installieren. Dabei `<version>`
    durch die gewünschte Versionsnummer ersetzen.
@@ -40,8 +36,10 @@ ist für den Editorbetrieb optional.
    zusammen mit dem zugehörigen Modul öffnen.
 3. Über einem `prüfe`-Block die Tests starten und das Ergebnis kontrollieren.
 
-In Editoren mit [Open VSX](https://open-vsx.org/extension/devtank42/findsl)
-kannst du direkt nach `devtank42.findsl` suchen.
+In Editoren mit [Open VSX](https://open-vsx.org/extension/devtank42/findsl),
+zum Beispiel VSCodium, kannst du direkt nach `devtank42.findsl` suchen. Im
+VS Code Marketplace gibt es die Erweiterung nicht. In VS Code installierst du für
+ein Update die neue VSIX-Datei auf demselben Weg.
 
 ---
 
@@ -60,6 +58,9 @@ der Installation aus einer Datei wird LSP4IJ nicht automatisch mitinstalliert.
    wählen, die ZIP-Datei auswählen und die IDE neu starten.
 4. Eine `.findsl`-Datei öffnen. Beim ersten Mal lädt das Plugin den
    Sprachserver vom passenden GitHub-Release und prüft ihn per SHA-256.
+
+Das FinDSL-Plugin gibt es nur als Download, nicht im JetBrains Marketplace. Für
+ein Update die neue ZIP-Datei auf demselben Weg installieren.
 
 **Umstieg von 1.2.0:** Das Plugin hat eine neue ID. Entferne vorher das alte
 Plugin „FinDSL" unter **Einstellungen → Plugins → Installiert**, sonst sind
@@ -165,7 +166,12 @@ sich damit unabhängig prüfen.
 
 ## npm-Paket
 
-Die npm-CLI läuft mit Node.js 22 (ab 22.22.2), 24 (ab 24.15.0) und 26.
+Die npm-CLI läuft mit Node.js 22 (ab 22.22.2), 24 (ab 24.15.0) und ab 26.
+
+> **Version 1.3.0 nicht über npm installieren.** `@findsl/cli` und
+> `@findsl/core` brechen dort mit „Maximum call stack size exceeded" ab. Ab
+> 1.3.1 ist das behoben. Die nativen Binaries und die VSIX-Datei von 1.3.0 sind
+> nicht betroffen.
 
 ```bash
 # Global als CLI
@@ -231,6 +237,34 @@ javac -d build $(find src/main/java -name '*.java')
 verdrahtet (keine `--runtime-package`-Option). Bei mehreren FinDSL-Generaten
 ins selbe Projekt landet die Runtime im identischen Verzeichnis und wird
 beim zweiten Lauf überschrieben — kein Compile-Konflikt.
+
+---
+
+## Umstieg von 1.2.0
+
+Direkt auf 1.3.1 oder neuer wechseln. Diese Änderungen können bestehende
+Projekte betreffen:
+
+- **Aufzählungswerte importieren.** Werte aus einer anderen Datei müssen einzeln
+  im `verwende` stehen. Der Import der Aufzählung allein genügt nicht mehr. Bisher
+  galten unbekannte großgeschriebene Namen still als Aufzählungswert, jetzt sind
+  sie ein Fehler.
+  ```findsl
+  verwende { Rechtsform, Verein, Gesellschaft } aus "./rechtsform"
+  ```
+- **`codegen` lehnt fehlerhafte Dateien ab.** Es gelten dieselben Fehler wie bei
+  `findsl parse`.
+- **Neue Mindestversion für Node.js.** `@findsl/cli`, `@findsl/core` und
+  `@findsl/lsp` brauchen Node.js 22.22.2, 24.15.0 oder ab 26.
+- **Interne Pfade von `@findsl/core`.** `docgen/math.js` und `docgen/quelle.js`
+  liegen jetzt unter `language/`, `language/findsl-commands.js` unter `server/`.
+  Stabil ist nur der neue Einstieg
+  `import { loadProject } from '@findsl/core'`, siehe
+  [README](../packages/core/README.md).
+- **`@findsl/editor` nutzt Monaco 41.** Pakete und Vite-Konfiguration wie im
+  [README](../packages/editor/README.md) anpassen.
+- **IntelliJ-Plugin neu installieren.** Es hat eine neue ID, siehe
+  [oben](#intellij-jetbrains-plugin).
 
 ---
 

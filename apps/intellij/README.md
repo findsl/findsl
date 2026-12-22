@@ -46,7 +46,7 @@ Liegt `packages/lsp/dist/findsl-lsp` vor, kopiert der Gradle-Task
 Factory extrahiert und startet es dann ohne weiteres Zutun. Fehlt das Binary,
 bleibt der Build grün (der Server fehlt nur zur Laufzeit).
 
-> **Release-Distribution** (Marketplace) läuft **nicht** über das Einbetten:
+> **Release-Distribution** (Download vom GitHub-Release) läuft **nicht** über das Einbetten:
 > Entschieden ist **Lazy-Download** des passenden OS/Arch-Binaries vom
 > versions-gepinnten GitHub-Release (SHA-256-verifiziert, IDE-Cache) mit
 > manuellem Pfad-Fallback für Air-Gap-Netze. Spezifikation:
@@ -147,8 +147,6 @@ als Notification, fehlgeschlagene Testfälle als Annotation.
 - **#245**: Binary-Signierung/Notarisierung — bewusst unsigniert; für den
   Lazy-Download nicht nötig (Integrität via SHA-256-Pinning, ADR
   [docs/binary-signing.md](docs/binary-signing.md)). ✅
-- **Marketplace-Aktivierung**: JetBrains-Vendor/-Account + Secrets
-  (`JETBRAINS_PUBLISH_TOKEN` …) nötig. Die **erste** Veröffentlichung muss laut
-  JetBrains **manuell** erfolgen (Plugin-`.zip` aus dem GitHub-Release über
-  plugins.jetbrains.com hochladen); erst **ab der zweiten** Version greift
-  `publishPlugin` automatisch (der CI-Schritt ist dafür nicht-blockierend).
+- **Kein Marketplace**: Das Plugin gibt es nur als `.zip` am GitHub-Release
+  (Entscheidung 2026-12-22). Ohne `JETBRAINS_PUBLISH_TOKEN` überspringt die CI
+  `publishPlugin`.

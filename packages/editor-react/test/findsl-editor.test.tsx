@@ -26,10 +26,13 @@ const mocks = vi.hoisted(() => {
         advanced: { client: {}, uri: 'file:///workspace/main.findsl' },
     };
     const state = { lastOpts: undefined as Record<string, unknown> | undefined,
-        deferred: false, resolve: (() => {}) as () => void };
+        deferred: false, resolve: (() => {}) as () => void,
+        reject: (() => {}) as (err: unknown) => void };
     const mountFindslEditor = vi.fn((_el: HTMLElement, opts: Record<string, unknown>) => {
         state.lastOpts = opts;
-        if (state.deferred) return new Promise((res) => { state.resolve = () => res(handle); });
+        if (state.deferred) {
+            return new Promise((res, rej) => { state.resolve = () => res(handle); state.reject = rej; });
+        }
         return Promise.resolve(handle);
     });
     return { handle, state, mountFindslEditor };
@@ -108,5 +111,58 @@ describe('<FindslEditor> Lebenszyklus (#162)', () => {
         rerender(<FindslEditor theme="dark" onReady={onReady} />);
         await waitFor(() => expect(mocks.handle.setTheme).toHaveBeenCalledWith('dark'));
         expect(mocks.mountFindslEditor).not.toHaveBeenCalled();   // kein Re-Mount
+    });
+
+    it('meldet einen gescheiterten Start genau einmal an onError (#93)', async () => {
+        mocks.state.deferred = true;
+        const onError = vi.fn();
+        const onReady = vi.fn();
+        const ref = createRef<FindslEditorRef>();
+        render(<FindslEditor ref={ref} onError={onError} onReady={onReady} />);
+        const err = new Error('Client startet nicht');
+        mocks.state.reject(err);
+        await waitFor(() => expect(onError).toHaveBeenCalled());
+        await new Promise((r) => setTimeout(r));
+        expect(onError.mock.calls).toEqual([[err, 'mount']]);
+        expect(onReady).not.toHaveBeenCalled();
+        expect(ref.current?.handle).toBeNull();
+    });
+
+    it('warnt auf der Konsole, wenn onError fehlt (#93)', async () => {
+        mocks.state.deferred = true;
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        render(<FindslEditor />);
+        const err = new Error('Client startet nicht');
+        mocks.state.reject(err);
+        await waitFor(() => expect(warn).toHaveBeenCalledWith('[findsl-editor] mount', err));
+        warn.mockRestore();
+    });
+
+    it('meldet einen gescheiterten Start nach dem Unmount nicht mehr (#93)', async () => {
+        mocks.state.deferred = true;
+        const onError = vi.fn();
+        const { unmount } = render(<FindslEditor onError={onError} />);
+        unmount();
+        mocks.state.reject(new Error('zu spät'));
+        await new Promise((r) => setTimeout(r));
+        expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('übernimmt einen Theme-Wechsel während des Starts (#93)', async () => {
+        mocks.state.deferred = true;
+        const onReady = vi.fn();
+        const { rerender } = render(<FindslEditor theme="light" onReady={onReady} />);
+        rerender(<FindslEditor theme="dark" onReady={onReady} />);
+        expect(mocks.handle.setTheme).not.toHaveBeenCalled();
+        mocks.state.resolve();
+        await waitFor(() => expect(onReady).toHaveBeenCalled());
+        expect(mocks.handle.setTheme.mock.calls).toEqual([['dark']]);
+    });
+
+    it('setzt das Theme nach dem Start nicht erneut, wenn es gleich blieb', async () => {
+        const onReady = vi.fn();
+        render(<FindslEditor theme="dark" onReady={onReady} />);
+        await waitFor(() => expect(onReady).toHaveBeenCalled());
+        expect(mocks.handle.setTheme).not.toHaveBeenCalled();
     });
 });

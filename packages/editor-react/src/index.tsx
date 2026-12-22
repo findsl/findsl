@@ -72,7 +72,11 @@ export interface FindslEditorProps {
     onChange?: (code: string) => void;
     /** Prüf-Auslöser aus dem Editor (CodeLens / Gutter-Play). */
     onRun?: () => void;
-    /** Nicht-fatale Fehlerpfade des Editors. */
+    /**
+     * Fehler des Editors. `context` ist `'mount'`, wenn der Start gescheitert ist
+     * (es gibt dann keinen Editor); sonst ein nicht-fataler Fehler zur Laufzeit.
+     * Ohne Callback: `console.warn`.
+     */
     onError?: (err: unknown, context: string) => void;
     /** Sobald der Editor gemountet ist. */
     onReady?: (handle: FindslEditorHandle) => void;
@@ -107,20 +111,33 @@ export const FindslEditor = forwardRef<FindslEditorRef, FindslEditorProps>(
             let cancelled = false;
             let mounted: FindslEditorHandle | undefined;
             const p = propsRef.current;
+            // Ohne `onError` nicht verschlucken — wie der Default in `@findsl/editor`.
+            const reportError = (err: unknown, context: string): void => {
+                const { onError } = propsRef.current;
+                if (onError) onError(err, context);
+                else console.warn(`[findsl-editor] ${context}`, err);
+            };
             void (async () => {
-                const handle = await mountFindslEditor(el, {
-                    initialCode: p.defaultValue,
-                    workerUrl: p.workerUrl,
-                    theme: p.theme,
-                    appearance: p.appearance,
-                    behavior: p.behavior,
-                    // `mounted` ist erst nach erfolgreichem (nicht abgebrochenem)
-                    // Mount gesetzt — der Editor feuert onChange ohnehin erst dann;
-                    // so referenziert die Closure kein noch ununitialisiertes Handle.
-                    onChange: () => { if (mounted) propsRef.current.onChange?.(mounted.getCode()); },
-                    onRun: () => propsRef.current.onRun?.(),
-                    onError: (e, c) => propsRef.current.onError?.(e, c),
-                });
+                let handle: FindslEditorHandle;
+                try {
+                    handle = await mountFindslEditor(el, {
+                        initialCode: p.defaultValue,
+                        workerUrl: p.workerUrl,
+                        theme: p.theme,
+                        appearance: p.appearance,
+                        behavior: p.behavior,
+                        // `mounted` ist erst nach erfolgreichem (nicht abgebrochenem)
+                        // Mount gesetzt — der Editor feuert onChange ohnehin erst dann;
+                        // so referenziert die Closure kein noch ununitialisiertes Handle.
+                        onChange: () => { if (mounted) propsRef.current.onChange?.(mounted.getCode()); },
+                        onRun: () => propsRef.current.onRun?.(),
+                        onError: reportError,
+                    });
+                } catch (err) {
+                    // Nach dem Unmount interessiert der gescheiterte Start niemanden mehr.
+                    if (!cancelled) reportError(err, 'mount');
+                    return;
+                }
                 if (cancelled) {
                     // Unmount kam VOR Mount-Abschluss (StrictMode/async-Race) →
                     // sofort abräumen, kein verwaister Editor/Worker.
@@ -129,6 +146,9 @@ export const FindslEditor = forwardRef<FindslEditorRef, FindslEditorProps>(
                 }
                 mounted = handle;
                 handleRef.current = handle;
+                // Der Theme-Effect unten fand während des Starts noch kein Handle.
+                const { theme } = propsRef.current;
+                if (theme !== undefined && theme !== p.theme) handle.setTheme(theme);
                 propsRef.current.onReady?.(handle);
             })();
             return () => {

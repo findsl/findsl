@@ -18,6 +18,7 @@
 import * as esbuild from 'esbuild';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
@@ -52,8 +53,11 @@ const common = {
     logLevel:   'info',
 };
 
-/** @type {Array<import('esbuild').BuildOptions>} */
-const builds = [
+/**
+ * Alle Bundles; auch Grundlage der Fremdlizenz-Hinweise (`scripts/license-files.mjs`).
+ * @type {Array<import('esbuild').BuildOptions>}
+ */
+export const builds = [
     {
         ...common,
         entryPoints: ['apps/vscode/src/main.ts'],
@@ -93,11 +97,13 @@ const builds = [
     },
 ];
 
-if (watchMode) {
-    const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
-    await Promise.all(contexts.map((c) => c.watch()));
-    console.log('[esbuild] Watch-Modus aktiv. Strg+C zum Beenden.');
-} else {
-    await Promise.all(builds.map((b) => esbuild.build(b)));
-    console.log('[esbuild] Build fertig: apps/vscode/out/{extension,language}/main.cjs, packages/lsp/dist/findsl-lsp.cjs (host-neutral), packages/cli/dist/findsl.cjs (AFM eingebettet, self-contained).');
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    if (watchMode) {
+        const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
+        await Promise.all(contexts.map((c) => c.watch()));
+        console.log('[esbuild] Watch-Modus aktiv. Strg+C zum Beenden.');
+    } else {
+        await Promise.all(builds.map((b) => esbuild.build(b)));
+        console.log('[esbuild] Build fertig: apps/vscode/out/{extension,language}/main.cjs, packages/lsp/dist/findsl-lsp.cjs (host-neutral), packages/cli/dist/findsl.cjs (AFM eingebettet, self-contained).');
+    }
 }

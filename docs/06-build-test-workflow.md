@@ -4,7 +4,8 @@
 
 ### Voraussetzungen
 
-- Empfohlen für den Build ist Node.js 26 mit npm wie in der CI.
+- Empfohlen für den Build ist Node.js 26 mit npm wie in der CI (`.node-version`).
+  Mindestversion: 22.22.2, siehe `engines`.
 - TypeScript wird über das Lockfile installiert.
 
 Der TypeScript-Build läuft ohne JDK. Für die Java-Prüfung wird ein JDK benötigt.
@@ -65,7 +66,7 @@ neben vitest/tsc-ESM/LSP-Bundle ein vierter Runtime; `pdf.ts` lädt
 pdfmake jetzt per statischem Import + `cjsDefault()`-Interop ( kein
 `createRequire(import.meta.url)` mehr — das war im Bundle `undefined`).
 `scripts/build-binary.mjs` liest den `NODE_SEA_FUSE_…` aus dem
-Node-Binär (Node 24 ≠ postject-alpha-Default → sonst „sentinel not
+Node-Binär (ab Node 24 ≠ postject-alpha-Default → sonst „sentinel not
 found"). Gate: 3 CLI-Bundle-Smoke-Tests in `bundle-smoke.test.ts`.
 
 ### VS Code mit FinDSL-Extension testen

@@ -20,10 +20,13 @@
   },
   "files": [
     "dist",
-    "bin"
+    "bin",
+    "LICENSE-COMMERCIAL.md",
+    "NOTICE"
   ],
   "scripts": {
-    "build:editor": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
+    "build:editor": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/license-files.mjs ."
   },
   "peerDependencies": {
     "@codingame/monaco-vscode-api": "41.0.0",

@@ -193,10 +193,109 @@ function buildUserSettings(
 // Mount
 // ---------------------------------------------------------------------------
 
+interface StartedParts {
+    editorApp: EditorApp;
+    lcWrapper: LanguageClientWrapper;
+    client: MonacoLanguageClient;
+    filePath: string;
+}
+
+/**
+ * Startet den Language-Client und lehnt ab, wenn der Worker dabei abbricht.
+ * `lcWrapper.start()` allein bliebe dann für immer offen — etwa wenn ein Server
+ * für den fehlenden Worker mit Status 200 die Startseite ausliefert (#93).
+ */
+async function startClient(lcWrapper: LanguageClientWrapper, lcWorker: LcWorker): Promise<void> {
+    await lcWrapper.init();
+    const onDisconnected = lcWorker.disconnected;
+    const workerFailed = new Promise<never>((_resolve, reject) => {
+        lcWorker.disconnected = (err) => { reject(toError(err)); };
+    });
+    await Promise.race([lcWrapper.start(), workerFailed]);
+    lcWorker.disconnected = onDisconnected;
+}
+
+/**
+ * Startet API-Wrapper, Editor und Language-Client. Scheitert ein Schritt,
+ * werden die bereits gestarteten Teile in umgekehrter Reihenfolge beendet und
+ * der ursprüngliche Fehler als `Error` weitergegeben (#93).
+ *
+ * Der API-Wrapper bleibt immer bestehen, auch nach `dispose()`: Die VS-Code-
+ * Dienste lassen sich je Seite nur einmal starten. `apiWrapper.dispose()` würde
+ * nur die FinDSL-Sprache abmelden, und jeder weitere Editor der Seite (erneuter
+ * Mount, React-StrictMode) bliebe ohne Hervorhebung und Sprachserver.
+ */
+async function startParts(
+    container: HTMLElement,
+    opts: FindslEditorOptions,
+    apiWrapper: MonacoVscodeApiWrapper,
+    onError: (err: unknown, context: string) => void,
+): Promise<StartedParts> {
+    const cleanup: Array<() => void | Promise<void>> = [];
+    try {
+        await apiWrapper.start();
+
+        // Default ROOT-absolut (`/findsl-web/worker.js`): so findet der Editor den
+        // am Root gehosteten Worker (Copy-Step → `public/findsl-web/`) auch auf
+        // Unterseiten. Ein `baseURI`-relativer Default ergäbe auf z. B.
+        // `/playground/` fälschlich `/playground/findsl-web/worker.js` → 404 mit
+        // irreführendem „Illegal worker configuration" (#151-Dogfooding Finding #1).
+        // Absolute `workerUrl` ignoriert die Basis; eine vom Konsumenten gesetzte
+        // relative wird gegen `baseURI` aufgelöst (dessen bewusste Wahl).
+        const workerUrl = new URL(opts.workerUrl ?? '/findsl-web/worker.js', document.baseURI);
+        const lcWorker = new LcWorker();
+        const lcWrapper = new LanguageClientWrapper({
+            languageId: LANGUAGE_ID,
+            connection: {
+                options: {
+                    $family: 'Worker',
+                    realization: () => lcWorker,
+                    workerUrl,
+                    type: 'module',
+                    workerName: 'findsl-language-server',
+                },
+            },
+            clientOptions: { documentSelector: [LANGUAGE_ID] },
+        });
+
+        const filePath = `${FILE_PATH_BASE}-${++mountCounter}.findsl`;
+        const editorApp = new EditorApp({
+            codeResources: { modified: { text: opts.initialCode ?? '', uri: filePath } },
+        });
+
+        // Reihenfolge: Editor zuerst (öffnet das Dokument → didOpen), dann Client.
+        cleanup.push(() => editorApp.dispose());
+        await editorApp.start(container);
+        cleanup.push(() => lcWrapper.dispose());
+        await startClient(lcWrapper, lcWorker);
+
+        const client = lcWrapper.getLanguageClient();
+        if (!client) throw new Error('FinDSL-Language-Client konnte nicht starten.');
+        return { editorApp, lcWrapper, client, filePath };
+    } catch (err) {
+        for (const dispose of cleanup.reverse()) {
+            try {
+                await dispose();
+            } catch (cleanupErr) {
+                onError(cleanupErr, 'Aufräumen nach gescheitertem Start');
+            }
+        }
+        throw toError(err);
+    }
+}
+
+/** `monaco-languageclient` lehnt mit einfachen Objekten `{ message, error }` ab. */
+function toError(err: unknown): Error {
+    if (err instanceof Error) return err;
+    const message = (err as { message?: unknown } | undefined)?.message ?? err;
+    return new Error(String(message), { cause: err });
+}
+
 /**
  * Startet API-Wrapper, Editor und Language-Client (in genau dieser
  * Reihenfolge — siehe `registerLensCommand` zur Deadlock-Vermeidung) und
- * liefert ein {@link FindslEditorHandle}.
+ * liefert ein {@link FindslEditorHandle}. Lehnt ab, wenn der Start scheitert;
+ * dann läuft nichts weiter und ein neuer Versuch ist möglich.
  */
 export async function mountFindslEditor(
     container: HTMLElement,
@@ -243,41 +342,7 @@ export async function mountFindslEditor(
         monacoWorkerFactory: configureDefaultWorkerFactory,
         advanced: { enforceSemanticHighlighting: true },
     });
-    await apiWrapper.start();
-
-    // Default ROOT-absolut (`/findsl-web/worker.js`): so findet der Editor den
-    // am Root gehosteten Worker (Copy-Step → `public/findsl-web/`) auch auf
-    // Unterseiten. Ein `baseURI`-relativer Default ergäbe auf z. B.
-    // `/playground/` fälschlich `/playground/findsl-web/worker.js` → 404 mit
-    // irreführendem „Illegal worker configuration" (#151-Dogfooding Finding #1).
-    // Absolute `workerUrl` ignoriert die Basis; eine vom Konsumenten gesetzte
-    // relative wird gegen `baseURI` aufgelöst (dessen bewusste Wahl).
-    const workerUrl = new URL(opts.workerUrl ?? '/findsl-web/worker.js', document.baseURI);
-    const lcWrapper = new LanguageClientWrapper({
-        languageId: LANGUAGE_ID,
-        connection: {
-            options: {
-                $family: 'Worker',
-                realization: () => new LcWorker(),
-                workerUrl,
-                type: 'module',
-                workerName: 'findsl-language-server',
-            },
-        },
-        clientOptions: { documentSelector: [LANGUAGE_ID] },
-    });
-
-    const filePath = `${FILE_PATH_BASE}-${++mountCounter}.findsl`;
-    const editorApp = new EditorApp({
-        codeResources: { modified: { text: opts.initialCode ?? '', uri: filePath } },
-    });
-
-    // Reihenfolge: Editor zuerst (öffnet das Dokument → didOpen), dann Client.
-    await editorApp.start(container);
-    await lcWrapper.start();
-
-    const client = lcWrapper.getLanguageClient();
-    if (!client) throw new Error('FinDSL-Language-Client konnte nicht starten.');
+    const { editorApp, lcWrapper, client, filePath } = await startParts(container, opts, apiWrapper, onError);
 
     const editor = editorApp.getEditor();
     const model = editor?.getModel();
@@ -403,8 +468,6 @@ export async function mountFindslEditor(
             changeListeners.clear();
             await lcWrapper.dispose();
             await editorApp.dispose();
-            // dispose() ist hier synchron (void) — kein await.
-            apiWrapper.dispose();
         },
         advanced: { client, uri },
     };

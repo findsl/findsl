@@ -8,7 +8,7 @@
 # Job-Namen sind zugleich die Status-Check-Kontexte, die im `main`-Ruleset
 # als Pflicht-Checks (merge-blockierend) hinterlegt sind. Aktuelle Pflicht-
 # Kontexte: `build` (Node/Vitest), `java` (JDK 21 / Gradle-Codegen-Gate,
-# Issue #7). Werden Jobs hier umbenannt, MUSS der Ruleset-Kontext mit-
+# Issue #7), `intellij` (Plugin, Issue #85). Werden Jobs hier umbenannt, MUSS der Ruleset-Kontext mit-
 # gezogen werden (Settings → Rules → main).
 #
 # Build-Roundtrip == die im Projekt verbindliche Reihenfolge
@@ -39,13 +39,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Node 22 LTS: Die Toolchain (scripts/enhance-textmate.mjs / langium)
-      # nutzt `Object.groupBy` — erst ab Node 21+ verfügbar. Node 20 schlägt
-      # mit `TypeError: Object.groupBy is not a function` fehl. Nicht senken.
-      - name: Set up Node.js 22
+      # Entwicklung, CI und Release lesen dieselbe Version aus `.node-version`
+      # (#96). Die Mindestversion der Pakete prüft `node-minimum`.
+      - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
@@ -86,6 +85,36 @@ jobs:
         run: npm test
 
   # -------------------------------------------------------------------------
+  # `node-minimum` — Vitest mit der ältesten Node-Version, die `engines` in
+  # cli, core und lsp zusagt (#96). `versionsangaben.test.ts` hält beide gleich.
+  # -------------------------------------------------------------------------
+  node-minimum:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js (Mindestversion)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.22.2
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: |
+          npm run langium:generate
+          npm run build
+          npm run build:editors
+          npm run bundle
+
+      - name: Test (Vitest, inkl. Bundle-Smoke)
+        run: npm test
+
+  # -------------------------------------------------------------------------
   # `java` — Codegen-Gate (Issue #7): generiert aus examples/**/*.findsl Java,
   # kompiliert gegen die Hand-Runtime, führt das generierte prüfe→JUnit als
   # Interpreter-Orakel (bit-genau) plus die JavaParser-Struktur-Invarianten
@@ -104,10 +133,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js 24
+      - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: npm
 
       # JDK 21 (Temurin) ist Pflicht (ADR9). `cache: gradle` cached

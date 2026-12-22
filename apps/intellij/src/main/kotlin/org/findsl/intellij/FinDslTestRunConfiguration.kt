@@ -20,7 +20,6 @@ import com.intellij.execution.configurations.RunnerSettings
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.process.KillableColoredProcessHandler
-import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.AsyncProgramRunner
 import com.intellij.execution.runners.ExecutionEnvironment
@@ -31,7 +30,9 @@ import com.intellij.execution.testframework.sm.runner.SMRunnerConsolePropertiesP
 import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties
 import com.intellij.execution.testframework.sm.runner.SMTestLocator
 import com.intellij.execution.ui.RunContentDescriptor
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.options.SettingsEditor
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
@@ -39,6 +40,7 @@ import com.intellij.ui.components.JBTextField
 import com.intellij.util.ui.FormBuilder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 import org.jetbrains.concurrency.AsyncPromise
 import org.jetbrains.concurrency.Promise
@@ -98,8 +100,9 @@ private class FinDslTestConsoleProperties(
 }
 
 /**
- * Bereitet die CLI vor, bevor IntelliJ auf dem EDT die Testkonsole öffnet.
- * Auch Cache-Prüfung und Extraktion lesen bis zu 140 MB pro Start.
+ * Bereitet die CLI im Hintergrund vor und startet dort auch den Prozess (#87);
+ * auf dem EDT entsteht nur die Testkonsole. Cache-Prüfung und Extraktion lesen
+ * bis zu 140 MB pro Start.
  */
 class FinDslTestRunner : AsyncProgramRunner<RunnerSettings>() {
     override fun getRunnerId(): String = "FinDslTestRunner"
@@ -113,70 +116,109 @@ class FinDslTestRunner : AsyncProgramRunner<RunnerSettings>() {
     ): Promise<RunContentDescriptor?> {
         val result = AsyncPromise<RunContentDescriptor?>()
         val project = environment.project
+        val testState = state as FinDslTestCommandLineState
+        // Der Prozess liest von der Platte und startet vor `executeState`, das
+        // sonst speichert — ungespeicherte Änderungen also schon hier sichern.
+        FileDocumentManager.getInstance().saveAllDocuments()
         object : Task.Backgroundable(project, "FinDSL-Kommandozeile vorbereiten", true) {
             override fun run(indicator: ProgressIndicator) {
                 indicator.checkCanceled()
-                (state as FinDslTestCommandLineState).prepareCli()
+                testState.prepareCli()
                 indicator.checkCanceled()
+                testState.launch()
             }
 
             override fun onSuccess() {
                 if (project.isDisposed || result.isCancelled) {
-                    result.cancel()
+                    onCancel()
                     return
                 }
                 try {
                     result.setResult(executeState(state, environment, this@FinDslTestRunner))
                 } catch (e: Exception) {
+                    testState.discard()
                     result.setError(e)
                 }
             }
 
-            override fun onCancel() = result.cancel()
+            override fun onCancel() {
+                testState.discard()
+                result.cancel()
+            }
 
             override fun onThrowable(error: Throwable) {
-                result.setError(ExecutionException("FinDSL-CLI nicht verfügbar: ${error.message}", error))
+                testState.discard()
+                result.setError(error)
             }
         }.queue()
         return result
     }
 }
 
-/** Startet den CLI-Prozess und hängt das Test-Runner-Fenster an dessen stdout. */
-private class FinDslTestCommandLineState(
+/**
+ * Startet den CLI-Prozess ([launch], im Hintergrund) und hängt das Test-Runner-
+ * Fenster an dessen stdout ([execute], auf dem EDT).
+ */
+internal class FinDslTestCommandLineState(
     private val config: FinDslTestRunConfiguration,
     environment: ExecutionEnvironment,
 ) : CommandLineState(environment) {
 
     private lateinit var cli: Path
 
+    /** Gestarteter Prozess, den noch keine Testkonsole übernommen hat. */
+    private val pending = AtomicReference<KillableColoredProcessHandler?>()
+
     fun prepareCli() {
-        cli = FinDslNativeBinary.resolveOrExtract(
-            exeBase = "findsl",
-            resourceDir = "cli",
-            cacheSubdir = "findsl-cli",
-            sysProp = "findsl.cli.path",
-            envVar = "FINDSL_CLI_PATH",
-            settingsPath = FinDslSettings.getInstance().cliPath(),
-        )
+        cli = try {
+            FinDslNativeBinary.resolveOrExtract(
+                exeBase = "findsl",
+                resourceDir = "cli",
+                cacheSubdir = "findsl-cli",
+                sysProp = "findsl.cli.path",
+                envVar = "FINDSL_CLI_PATH",
+                settingsPath = FinDslSettings.getInstance().cliPath(),
+            )
+        } catch (e: ProcessCanceledException) {
+            throw e
+        } catch (e: Exception) {
+            throw ExecutionException("FinDSL-CLI nicht verfügbar: ${e.message}", e)
+        }
     }
 
-    override fun startProcess(): ProcessHandler {
+    /** Startet den Prozess. Seine Ausgabe wartet, bis die Konsole angehängt ist. */
+    fun launch(): KillableColoredProcessHandler = startProcess().also(pending::set)
+
+    /**
+     * Beendet einen Prozess, zu dem keine Konsole mehr entsteht. Direkt am
+     * [Process], weil `destroyProcess()` erst nach `startNotify()` wirkt.
+     */
+    fun discard() {
+        pending.getAndSet(null)?.process?.destroyForcibly()
+    }
+
+    override fun startProcess(): KillableColoredProcessHandler {
         val commandLine = GeneralCommandLine(cli.toString(), "test", config.target, "--reporter=teamcity")
             .withCharset(StandardCharsets.UTF_8)
         config.project.basePath?.let { commandLine.withWorkDirectory(it) }
-        val handler = KillableColoredProcessHandler(commandLine)
+        val handler = try {
+            KillableColoredProcessHandler(commandLine)
+        } catch (e: ExecutionException) {
+            throw ExecutionException("FinDSL-CLI konnte nicht gestartet werden ($cli): ${e.message}", e)
+        }
         ProcessTerminatedListener.attach(handler)
         return handler
     }
 
     override fun execute(executor: Executor, runner: ProgramRunner<*>): ExecutionResult {
-        val processHandler = startProcess()
+        val processHandler = pending.get()
+            ?: throw ExecutionException("Der FinDSL-Testprozess läuft nicht.")
         val console = SMTestRunnerConnectionUtil.createAndAttachConsole(
             FINDSL_TEST_FRAMEWORK,
             processHandler,
             config.createTestConsoleProperties(executor),
         )
+        pending.set(null)
         return DefaultExecutionResult(console, processHandler)
     }
 }

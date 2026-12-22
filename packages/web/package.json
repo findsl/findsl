@@ -19,10 +19,14 @@
     "./language-configuration.json": "./dist/language-configuration.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-COMMERCIAL.md",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "scripts": {
-    "build:web": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.check.json && node esbuild.web.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
+    "build:web": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.check.json && node esbuild.web.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/license-files.mjs . --third-party"
   },
   "devDependencies": {
     "@findsl/core": "1.2.0"

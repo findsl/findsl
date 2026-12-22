@@ -14,6 +14,19 @@ fehlende Ziele im Exit-Code (#92). Der Node-Sprachserver führt
 Zeitlimit (#89). Im Browser gilt nur das Zeitlimit. Der Testlauf im Editor meldet
 Fehler in importierten Modulen wie die CLI (#90).
 
+**2026-12-22 · Lizenzen, Node-Version, Editor-Start** — Alle Pakete und Archive
+enthalten `LICENSE`, `LICENSE-COMMERCIAL.md` und `NOTICE`, bei eingebettetem
+Fremdcode auch dessen Lizenztexte (#94, `scripts/license-files.mjs`). Der
+Release-Workflow nutzt `vsce` und `ovsx` aus dem Lockfile, hat je Job nur die
+nötigen Rechte und kann vor npm auf eine Freigabe warten (#95). CI und Release
+lesen `.node-version` (26); `engines` verlangt mindestens 22.22.2, weil Langium
+das tut (#96). `mountFindslEditor` lehnt jetzt ab, wenn der Worker fehlt, statt
+offen zu bleiben, und `<FindslEditor>` meldet das an `onError`. Ein zweiter
+Editor nach `dispose()` oder im StrictMode verlor Hervorhebung und Sprachserver;
+auch das ist behoben (#93). Die Anleitung der Editor-Pakete gilt für Monaco 41
+und ist mit Vite 7 und 8 geprüft (#102). Das IntelliJ-Plugin startet den
+Testprozess im Hintergrund statt im UI-Thread (#87).
+
 **2026-12-22 · Release-Workflow** — `release.yml` prüft und baut erst alles und
 veröffentlicht danach (#84). Der Prüfweg ist `ci.yml`, die jetzt auch das
 IntelliJ-Plugin testet und gegen 2024.2 und eine aktuelle IDE verifiziert (#85).

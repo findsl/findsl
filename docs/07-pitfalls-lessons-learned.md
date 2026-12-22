@@ -68,18 +68,22 @@ Dateien und decken das NICHT ab — immer über den **vollen DocumentBuilder-
 +-Validation-Pfad** testen (siehe `test/language/partial-parse.test.ts`);
 (2) Härtung zentral *und* in jeder Provider-Kopie.
 
-**PascalCase-Symbol-Fallback ist NICHT mehr still bei Aufrufen.**
-`inferCallChain` (findsl-types.ts) behandelt unbekannte PascalCase-
-Namen tolerant als Aufzählungs-Wert-Fallback (viele Beispiele nutzen
-das). Ausnahme seit 2026-05-16: ist der Name das **Aufrufziel**
-(`cc.chain[0]` ist `Call`) und weder lokal/Import/Builtin noch ein
-bekannter Enum-Wert, wird ein **Fehler** gemeldet (spiegelt den
-Laufzeitfehler „Aufrufziel ist nicht aufrufbar"). Enum-Werte werden
-nie aufgerufen → kein Fehlalarm; bare Referenzen bleiben tolerant.
-Folge: Test-Dateien, die Datensatz-Konstruktoren der Quelldatei
-nutzen, müssen diese (und deren Default-Konstruktor-Abhängigkeiten)
-explizit `verwende { … } aus "./<quelle>"` importieren — der Editor
-unterstreicht fehlende Importe rot.
+**Unbekannte Namen sind immer ein Fehler, auch großgeschriebene (#83).**
+Bis Dezember 2026 galt ein ungebundener PascalCase-Name still als
+Aufzählungs-Wert. Ein Tippfehler in `falls` oder `==` traf dadurch nie zu,
+und mit `sonst`-Arm kam ohne Meldung ein falsches Ergebnis heraus.
+`inferCallChain` meldet jetzt jeden ungebundenen Namen (mit Vorschlag aus
+`closest-name.ts`), `checkWaehleHead` prüft Subjekt und Muster, und der
+Interpreter wirft statt ein `SymbolValue` zu erfinden. Die Werte der
+eingebauten Aufzählungen liegen in einem eigenen äußeren Scope und sind
+überdeckbar. Folge: importierte Aufzählungs-**Werte** müssen einzeln in
+`verwende { … }` stehen, der Typname genügt nicht. Feld-Defaults eines
+Datensatzes werden im deklarierenden Modul ausgewertet; ihre Namen muss
+der Aufrufer nicht importieren.
+
+**Kommentartext im Java-Generat ist Code-nah (#104).** Java wertet
+`\uXXXX` vor der Kommentar-Erkennung aus. Text aus der Quelle darf nur über
+`javadoc()` in einen Java-Kommentar, dort wird der Backslash maskiert.
 
 **Drei-Runtime-Divergenz + Bundle-Smoke-Gate.** Code läuft in drei
 Umgebungen: vitest (src, ESM), `node out/.../main.js` (tsc-ESM-Output),

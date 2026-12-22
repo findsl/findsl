@@ -55,6 +55,7 @@ import {
     type CallChain,
     type Expr,
     type ParenChain,
+    type WaehleExpr,
 } from './generated/ast.js';
 import {
     conversionMethod,
@@ -65,6 +66,7 @@ import {
     SCALAR_ARG_METHODS,
     type ListMethodCallOp,
 } from './findsl-method-inference.js';
+import { closestName } from './closest-name.js';
 import { checkAgainstAnnotation } from './findsl-type-check.js';
 import {
     GELD_PRECISION,
@@ -85,6 +87,7 @@ import {
     resolveTypeAnnotation,
     typeEq,
     typeToString,
+    type EnumType,
     type PrimitiveType,
     type Reporter,
     type Type,
@@ -151,7 +154,7 @@ function inferImpl(expr: Expr, env: TypeEnv, ctx: TypeContext, report: Reporter)
     }
 
     if (isWaehleExpr(expr)) {
-        checkWaehleExhaustiveness(expr, env, ctx, report);
+        checkWaehleHead(expr, env, ctx, report);
 
         // Smart-Cast für `wähle (subject) { falls nichts -> … ; sonst -> … }`:
         // im sonst-Arm wird `subject` (sofern es ein einfacher Identifier
@@ -416,6 +419,50 @@ export function refineEnvByCondition(cond: Expr, env: TypeEnv): [TypeEnv, TypeEn
 }
 
 /**
+ * Prüft Subjekt und `falls`-Muster eines `wähle` (die Arm-Ergebnisse prüft
+ * der Aufrufer). Ohne Subjekt sind die Muster Bedingungen (SPEC § 4.10.1),
+ * mit Subjekt Vergleichswerte (§ 4.10.2). Bei Aufzählungs-Subjekten muss
+ * jedes Muster zur Aufzählung gehören (#83).
+ */
+export function checkWaehleHead(
+    expr: WaehleExpr, env: TypeEnv, ctx: TypeContext, report: Reporter,
+): void {
+    const subjectType = expr.subject ? infer(expr.subject, env, ctx, report) : undefined;
+    const enumType = subjectType && unwrapEnum(subjectType);
+
+    for (const arm of expr.arms) {
+        if (!isFallArm(arm)) continue;
+        for (const pat of arm.patterns ?? []) {
+            if (!pat) continue;                    // Teil-Parse
+            const bare = simpleSubjectName(pat);
+            // Über den Namen prüfen, nicht über den Typ: zwei Aufzählungen
+            // dürfen gleichnamige Werte haben, `globals` kennt nur eine.
+            if (bare !== undefined && enumType?.values.includes(bare)) {
+                ctx.recordType?.(pat, enumType);
+                continue;
+            }
+            const patType = infer(pat, env, ctx, report);
+            if (subjectType === undefined) {
+                ensureWahrheit(pat, patType, report);
+            } else if ((enumType || unwrapEnum(patType)) && !isNullLiteral(pat)
+                && !comparable(subjectType, patType)) {
+                report(pat, `falls-Muster vom Typ ${typeToString(patType)} passt nicht `
+                    + `zum Subjekt vom Typ ${typeToString(subjectType)}.`);
+            }
+        }
+    }
+
+    if (expr.subject && subjectType) {
+        checkWaehleExhaustiveness(expr, expr.subject, subjectType, report);
+    }
+}
+
+function unwrapEnum(t: Type): EnumType | undefined {
+    const inner = t.kind === 'nullable' ? t.inner : t;
+    return inner.kind === 'enum' ? inner : undefined;
+}
+
+/**
  * Vollständigkeits-Analyse für `wähle (subject) { … }` mit Aufzählungs-
  * Subjekt: SPEC § 4.10.2 erlaubt das Weglassen des `sonst`-Arms nur, wenn
  * alle Aufzählungs-Werte durch `falls`-Patterns abgedeckt sind. Fehlende
@@ -425,15 +472,12 @@ export function refineEnvByCondition(cond: Expr, env: TypeEnv): [TypeEnv, TypeEn
  * Bei Nullable-Subjekt (`T?`) wird zusätzlich `nichts` als impliziter
  * "Aufzählungs-Wert" gezählt, sofern der Subjekt-Typ eine Aufzählung wrappt.
  */
-export function checkWaehleExhaustiveness(
-    expr: { subject?: Expr; arms: ReadonlyArray<unknown> },
-    env: TypeEnv, ctx: TypeContext, report: Reporter,
+function checkWaehleExhaustiveness(
+    expr: WaehleExpr, subject: Expr, subjectType: Type, report: Reporter,
 ): void {
-    if (!expr.subject) return;        // subjektlose Form: `sonst` ist ohnehin Pflicht
     const hasSonst = expr.arms.some((a) => isSonstArm(a));
     if (hasSonst) return;              // wenn `sonst` da: garantiert vollständig
 
-    const subjectType = infer(expr.subject, env, ctx, report);
     const unwrapped = subjectType.kind === 'nullable' ? subjectType.inner : subjectType;
     if (unwrapped.kind !== 'enum') return;     // nur für Aufzählungs-Subjekte
 
@@ -455,7 +499,7 @@ export function checkWaehleExhaustiveness(
     if (needsNichts && !sawNichts) missing.push('nichts');
 
     if (missing.length > 0) {
-        report(expr.subject,
+        report(subject,
             `wähle ist nicht vollständig: ${missing.join(', ')} `
             + `${missing.length === 1 ? 'ist' : 'sind'} nicht abgedeckt. `
             + `Füge entweder die fehlenden falls-Arme oder einen sonst-Arm hinzu.`);
@@ -617,38 +661,33 @@ export function ensureWahrheit(node: AstNode, t: Type, report: Reporter): void {
     }
 }
 
+/** ` Meintest du "X"?` für den ähnlichsten sichtbaren Namen, sonst leer. */
+function didYouMean(name: string, env: TypeEnv): string {
+    const best = closestName(name, env.names());
+    return best === undefined ? '' : ` Meintest du "${best}"?`;
+}
+
 export function inferCallChain(
     cc: CallChain,
     env: TypeEnv, ctx: TypeContext, report: Reporter,
     expected?: Type,
 ): Type {
     if (!cc.name) return TUnknown;
-    let current = env.lookup(cc.name) ?? ctx.globals.lookup(cc.name);
+    const current = env.lookup(cc.name) ?? ctx.globals.lookup(cc.name);
     if (current === undefined) {
-        // PascalCase-Namen als Symbol-Fallback (Aufzählungs-Wert) — der
-        // Interpreter macht das gleiche. Hier melden wir keinen Fehler,
-        // weil viele Beispieldateien diesen Fallback nutzen.
-        if (/^[A-Z]/.test(cc.name)) {
-            const ev = ctx.enumValues.get(cc.name);
-            if (ev === undefined && cc.chain.length > 0 && isCall(cc.chain[0])) {
-                // Unbekannter PascalCase-Name als AUFRUFZIEL (z. B. eine
-                // Datensatz-Konstruktor- oder Funktions-Anwendung): das
-                // ist KEIN Aufzählungs-Wert (die werden nie aufgerufen)
-                // → echter Fehler. Weder lokale Deklaration, noch
-                // `verwende`-Import, noch Builtin. Spiegelt den
-                // Laufzeitfehler „Aufrufziel ist nicht aufrufbar".
-                report(cc,
-                    `Aufrufziel "${cc.name}" ist nicht definiert oder nicht `
-                    + `importiert (weder lokale Deklaration noch `
-                    + `\`verwende\`-Import noch Builtin).`,
-                    { code: 'findsl.unbekannter-identifier', data: { name: cc.name } });
-            }
-            current = ev ?? TUnknown;
-        } else {
-            report(cc, `Unbekannter Identifier: "${cc.name}".`,
-                { code: 'findsl.unbekannter-identifier', data: { name: cc.name } });
-            return TUnknown;
-        }
+        // Aufzählungs-Werte (lokal, eingebaut, importiert) sind in `globals`
+        // gebunden. Ein ungebundener Name ist damit immer ein Fehler — auch
+        // großgeschrieben (#83): als stiller Enum-Wert würde ein Tippfehler
+        // in `falls`/`==` nie zutreffen und das Ergebnis verfälschen.
+        const isCallTarget = cc.chain.length > 0 && isCall(cc.chain[0]);
+        const message = isCallTarget && /^[A-Z]/.test(cc.name)
+            ? `Aufrufziel "${cc.name}" ist nicht definiert oder nicht `
+                + `importiert (weder lokale Deklaration noch `
+                + `\`verwende\`-Import noch Builtin).`
+            : `Unbekannter Identifier: "${cc.name}".`;
+        report(cc, message + didYouMean(cc.name, env),
+            { code: 'findsl.unbekannter-identifier', data: { name: cc.name } });
+        return TUnknown;
     }
 
     return walkChain(current, cc.chain, cc, env, ctx, report, expected);

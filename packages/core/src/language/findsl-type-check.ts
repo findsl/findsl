@@ -28,7 +28,7 @@ import {
     type Expr,
 } from './generated/ast.js';
 import {
-    checkWaehleExhaustiveness,
+    checkWaehleHead,
     ensureWahrheit,
     infer,
     inferBlockExpr,
@@ -151,7 +151,7 @@ function checkAgainstAnnotationImpl(
         return expected;
     }
     if (isWaehleExpr(expr)) {
-        checkWaehleExhaustiveness(expr, env, ctx, report);
+        checkWaehleHead(expr, env, ctx, report);
         const refineName = expr.subject ? simpleSubjectName(expr.subject) : undefined;
         const subjectType = refineName ? env.lookup(refineName) : undefined;
         const canRefine = subjectType?.kind === 'nullable';

@@ -34,8 +34,8 @@ export class Environment {
 
     /**
      * Liefert den Wert oder `undefined`, wenn der Name nirgends gebunden ist.
-     * Der Interpreter unterscheidet "unbekannt" je nach Kontext (Symbol-
-     * Fallback, Datensatz-Konstruktor, Fehler) — daher kein throw hier.
+     * Der Aufrufer entscheidet je nach Kontext über den Fehler — daher
+     * kein throw hier.
      */
     lookup(name: string): Value | undefined {
         const local = this.bindings.get(name);

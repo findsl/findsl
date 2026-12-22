@@ -194,9 +194,11 @@ findsl codegen examples/kst -l java -o src/main/java
 
 Das CLI schreibt **zwei Arten** von Dateien:
 
-1. **Generat-Module** — pro `*.findsl` ein Interface + Impl-Klasse,
-   Package-Pfad spiegelt das Verzeichnis (`examples/kst/grundtarif.findsl`
-   → `src/main/java/kst/Grundtarif.java` + `GrundtarifImpl.java`).
+1. **Generat-Module** — pro `*.findsl` ein Interface + Impl-Klasse. Der
+   Package-Pfad spiegelt die Unterverzeichnisse des angegebenen Ordners. Aus
+   `examples/kst/kst.findsl` entstehen mit dem Befehl oben `Kst.java` und
+   `KstImpl.java` direkt in `src/main/java`. Mit `examples` als Ordner liegen
+   sie in `src/main/java/kst`.
 2. **Runtime-Quellen** — `src/main/java/org/findsl/runtime/*.java`
    (17 Dateien, JDK-only, keine externen Dependencies).
 

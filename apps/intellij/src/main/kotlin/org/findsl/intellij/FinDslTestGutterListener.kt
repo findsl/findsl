@@ -70,7 +70,7 @@ class FinDslTestGutterListener : FileEditorManagerListener {
         val markers = mutableListOf<RangeHighlighter>()
         val uri = LSPIJUtils.toUriAsString(file)
 
-        fun refresh() {
+        fun refresh(retries: Int = MAX_RETRIES) {
             if (project.isDisposed || editor.isDisposed || !file.isValid) return
             val stamp = document.modificationStamp
             val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(document) ?: return
@@ -83,8 +83,14 @@ class FinDslTestGutterListener : FileEditorManagerListener {
                         if (project.isDisposed || editor.isDisposed || !file.isValid ||
                             stamp != document.modificationStamp
                         ) return@invokeLater
+                        val cancelled = error is CancellationException || error?.cause is CancellationException
+                        // LSP4IJ bricht die erste Anfrage beim Öffnen gelegentlich ab, solange der
+                        // Server noch startet. Ohne Wiederholung fehlen die Pfeile bis zur nächsten Änderung.
+                        if ((cancelled || (error == null && symbols.isNullOrEmpty())) && retries > 0 && alarm.isEmpty) {
+                            alarm.addRequest({ refresh(retries - 1) }, RETRY_DELAY_MS)
+                        }
                         if (error != null) {
-                            if (error !is CancellationException && error.cause !is CancellationException) {
+                            if (!cancelled) {
                                 LOG.warn("DocumentSymbols für Test-Gutter fehlgeschlagen ($uri)", error)
                             }
                             return@invokeLater
@@ -101,10 +107,10 @@ class FinDslTestGutterListener : FileEditorManagerListener {
         document.addDocumentListener(object : DocumentListener {
             override fun documentChanged(event: DocumentEvent) {
                 alarm.cancelAllRequests()
-                alarm.addRequest(::refresh, 200)
+                alarm.addRequest({ refresh() }, CHANGE_DELAY_MS)
             }
         }, textEditor)
-        alarm.addRequest(::refresh, 0)
+        alarm.addRequest({ refresh() }, 0)
     }
 
     private fun addMarker(project: Project, editor: Editor, uri: String, test: TestMarker): RangeHighlighter {
@@ -125,6 +131,11 @@ class FinDslTestGutterListener : FileEditorManagerListener {
         private val LOG = logger<FinDslTestGutterListener>()
         private val INSTALLED = Key.create<Boolean>("findsl.testGutterInstalled")
         private const val SUFFIX = ".findsl"
+        private const val MAX_RETRIES = 10
+        private const val RETRY_DELAY_MS = 1000
+
+        /** Bei 200 ms lieferte LSP4IJ nach einer Änderung meist noch die alten Symbole. */
+        private const val CHANGE_DELAY_MS = 1000
     }
 }
 

@@ -1,6 +1,6 @@
 # Release-Prozess
 
-> **Lockstep-Modell:** ein Git-Tag löst die Veröffentlichung **aller** fünf
+> **Lockstep-Modell:** ein Git-Tag löst die Veröffentlichung **aller**
 > Artefakte mit derselben Version aus.
 >
 > 👉 **Du willst nur wissen, welche Schritte du tippen musst?** Der
@@ -19,6 +19,7 @@
 | `@findsl/editor` | npm | `npm install @findsl/editor` (einbettbarer Monaco-Editor) |
 | `@findsl/editor-react` | npm | `npm install @findsl/editor-react` (React-Komponente um `@findsl/editor`) |
 | VS Code Extension | VS Marketplace + Open VSX | Publisher `devtank42`, Extension `findsl` |
+| IntelliJ-Plugin | GitHub Releases + JetBrains Marketplace | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl.intellij` |
 | Native Binaries | GitHub Releases | `findsl-<v>-{darwin,linux,windows}-{x64,arm64}.{tar.gz,zip}` |
 
 > **Hinweis Java-Runtime:** Die Java-Runtime ist **kein** separates Maven-
@@ -40,6 +41,8 @@ Die folgenden GitHub-Repo-Secrets müssen unter
 | `OVSX_PAT` | `open-vsx.org/user-settings/tokens` |
 | `GPG_PRIVATE_KEY` | `gpg --armor --export-secret-keys <key-id>` (vollständiger ASCII-Block) |
 | `GPG_PASSPHRASE` | Passphrase des GPG-Keys |
+| `JETBRAINS_PUBLISH_TOKEN` | JetBrains Marketplace → Vendor-Profil → Token (optional) |
+| `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`, `JETBRAINS_PRIVATE_KEY_PASSWORD` | Zertifikat für die Plugin-Signierung (optional) |
 
 ### Einmalige Konto-Aufgaben
 

@@ -59,6 +59,10 @@ binary:cli` (→ `packages/cli/dist/findsl`) + Override `FINDSL_CLI_PATH` /
 `findsl.cli.path`, oder Einbettung über den Gradle-Task `embedCliBinary`
 (nach `cli/` in die Plugin-Ressourcen).
 
+Beim Start einer FinDSL-Testkonfiguration prüft IntelliJ die CLI im Hintergrund
+und lädt sie bei Bedarf herunter. Du kannst die Vorbereitung im
+Fortschrittsfenster abbrechen. Dann startet kein Testprozess.
+
 ### Binary-Auflösung: Lazy-Download (#277) + Air-Gap-Pfad (#275)
 
 Vollständige Reihenfolge in `FinDslNativeBinary`:

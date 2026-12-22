@@ -121,7 +121,8 @@ veröffentlicht danach:
 
 **Scheitert Schritt 1 oder 2**, ist nichts veröffentlicht. Ursache auf `main`
 beheben, Tag löschen (`git push origin :v0.1.1`) und auf dem neuen Commit
-erneut setzen. Die Version bleibt gleich.
+erneut setzen. Die Version bleibt gleich. Meldet der macOS-ARM-Job „not acquired
+by Runner", fehlte GitHub nur ein freier Runner: „Re-run failed jobs" genügt.
 
 **Scheitert Schritt 3 bis 5** an einem Konto, Token oder Netzfehler: Ursache
 beheben und in GitHub „Re-run failed jobs" wählen. Schon veröffentlichte

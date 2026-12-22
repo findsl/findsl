@@ -255,6 +255,9 @@ als Maven-Artefakt veröffentlicht, sondern liegt im CLI und wird bei
    git tag v0.1.1 && git push origin v0.1.1
    ```
 
+Meldet der macOS-ARM-Job „not acquired by Runner", fehlte GitHub nur ein freier
+Runner. Dann genügt „Re-run failed jobs", der Tag bleibt.
+
 **Ab der Spur `npm`** kann ein Teil schon veröffentlicht sein:
 
 - Lag es an Token, Konto oder Netz: Ursache beheben und im Lauf „Re-run failed

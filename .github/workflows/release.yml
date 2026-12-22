@@ -224,8 +224,8 @@ jobs:
   #
   # Matrix: macOS-Intel, macOS-Apple-Silicon, Linux-x64, Windows-x64. Node
   # SEA cross-kompiliert NICHT — jedes Binary entsteht auf seinem nativen
-  # Runner. macOS-Labels ohne `-intel` sind ARM (#81). `macos-15` statt
-  # `macos-26` für ARM: dort warten Jobs seit November 2026 oft lange auf Runner.
+  # Runner. macOS-Labels ohne `-intel` sind ARM (#81). GitHub bricht ARM-Jobs
+  # nach 15 Minuten ab, wenn kein Runner frei wird: „Re-run failed jobs" wählen.
   # `check-binary.mjs` bricht bei falscher Architektur oder Startfehler ab.
   # Alle vier Plattformen sind Pflicht.
   # Anschließend werden Tar/Zip + SHA256 erzeugt; Linux-Tar zusätzlich

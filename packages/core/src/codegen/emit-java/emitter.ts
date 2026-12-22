@@ -97,13 +97,23 @@ function javaString(s: string): string {
 }
 
 /**
+ * Entschärft `\uXXXX` in Kommentartext (#104). Java wertet Unicode-Escapes
+ * VOR der Kommentar-Erkennung aus: `\u002a\u002f` würde den Javadoc-Block
+ * schließen, `C:\users` wäre ein Syntaxfehler. Jeder Backslash vor `u` wird
+ * zur HTML-Entität — Javadoc zeigt ihn unverändert als Backslash an.
+ */
+function escapeUnicodeEscapes(line: string): string {
+    return line.replace(/\\(?=u)/g, '&#92;');
+}
+
+/**
  * FinDSL-`--…--`-Doc → Javadoc-Zeilen (oder leer). Strip-Logik geteilt mit
  * dem TS-Emitter ({@link stripDocBody}). `@Quelle` gehört NICHT hierher (war
  * ein unbekanntes Javadoc-Tag → Warnung) — es wird über
  * {@link quelleAnnotations} zur echten `@Quelle`-Annotation (#156).
  */
 function javadoc(info: IrDoc, indent: string): string[] {
-    return wrapDoc(stripDocBody(info.doc, '@return'), indent);
+    return wrapDoc(stripDocBody(info.doc, '@return').map(escapeUnicodeEscapes), indent);
 }
 
 /**

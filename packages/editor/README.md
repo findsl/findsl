@@ -10,25 +10,19 @@ ausführen", Gutter-Play-Pfeilen — plus `check()`/`generate()`.
 
 ## Installation
 
-Die folgenden Befehle gelten für die veröffentlichte Version **1.2.0**.
-Der Entwicklungsstand im Monorepo verwendet bereits Monaco 41.0.0 und
-`monaco-languageclient` 11.1.0. Bei anderen Versionen zuerst die passenden
-Abhängigkeiten mit `npm view @findsl/editor@<version> peerDependencies` prüfen.
-
 `@findsl/editor` hält den (versionssensiblen) Monaco-Stack als
 **`peerDependencies`** — der Konsument installiert ihn, damit genau **eine**
 `@codingame/*`-Instanz existiert (sonst Service-Init-Deadlock):
 
 ```bash
-npm install -D @codingame/esbuild-import-meta-url-plugin@1.0.3
-npm i @findsl/editor@1.2.0 @findsl/web@1.2.0 \
-  monaco-languageclient@10.7.0 \
-  @codingame/monaco-vscode-api@25.1.2 \
-  @codingame/monaco-vscode-editor-api@25.1.2 \
-  @codingame/monaco-vscode-configuration-service-override@25.1.2
+npm i @findsl/editor @findsl/web \
+  "monaco-languageclient@^11.1.0" \
+  @codingame/monaco-vscode-api@41.0.0 \
+  @codingame/monaco-vscode-editor-api@41.0.0 \
+  @codingame/monaco-vscode-configuration-service-override@41.0.0
 ```
 
-Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `25.1.2`) —
+Die `@codingame/*`-Versionen müssen im **Lockstep** sein (alle `41.0.0`) —
 Minor-Drift zwischen `-api` und `-editor-api` ist eine bekannte Bruchquelle.
 
 ## Worker hosten
@@ -58,24 +52,23 @@ Hosting über `workerUrl`.
 ## Vite-Konfiguration
 
 `@findsl/editor` ist **Vite-first** (webpack/CDN: best effort, ungetestet).
-Der Monaco-Stack braucht ES-Module-Worker + Pre-Bundling:
+Geprüft mit Vite 7 und 8. In der `vite.config`:
 
 ```ts
-import importMetaUrlPlugin from '@codingame/esbuild-import-meta-url-plugin';
-
 export default {
   worker: { format: 'es' },
   optimizeDeps: {
+    // Nicht vorbündeln: Die Grammatik kommt per `?raw`, und die Worker-Adressen
+    // in `workerFactory` löst nur Vites normale Pipeline auf.
+    exclude: ['@findsl/editor', 'monaco-languageclient/workerFactory'],
     include: [
       'monaco-languageclient/vscodeApiWrapper',
       'monaco-languageclient/editorApp',
       'monaco-languageclient/lcwrapper',
-      'monaco-languageclient/workerFactory',
       '@codingame/monaco-vscode-configuration-service-override',
       '@codingame/monaco-vscode-editor-api',
       '@codingame/monaco-vscode-api/extensions',
     ],
-    esbuildOptions: { plugins: [importMetaUrlPlugin] },
   },
 };
 ```
@@ -86,7 +79,7 @@ export default {
 import { mountFindslEditor } from '@findsl/editor';
 
 const editor = await mountFindslEditor(document.getElementById('app')!, {
-  initialCode: 'modul beispiel\n',
+  initialCode: 'konst FREIBETRAG: Euro = 5.000\n',
   theme: 'auto',                       // 'light' | 'dark' | 'auto' | ThemeSpec
   appearance: { fontFamily: "'IBM Plex Mono', monospace" },
   onRun: () => void runPruefen(),      // CodeLens / Gutter-Play
@@ -144,6 +137,9 @@ der Konsument stylt sie (z. B. ein ▶-Glyph):
 
 `mountFindslEditor(container, options?) → Promise<FindslEditorHandle>`
 
+Das Promise lehnt ab, wenn der Editor nicht starten kann, z. B. weil der Worker
+fehlt. Bereits gestartete Teile sind dann wieder beendet.
+
 | Handle | |
 |--------|--|
 | `getCode()` / `setCode(code)` | Inhalt lesen/setzen (`setCode` löst `onChange` nicht aus) |
@@ -157,4 +153,4 @@ der Konsument stylt sie (z. B. ein ▶-Glyph):
 
 ## Lizenz
 
-EUPL-1.2 — siehe `LICENSE` im Repo-Root.
+EUPL-1.2 — siehe [`LICENSE`](LICENSE).

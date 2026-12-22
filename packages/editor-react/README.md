@@ -10,25 +10,20 @@ und bietet eine Ref-API für `check()`/`generate()`.
 
 ## Installation
 
-Die folgenden Befehle gelten für die veröffentlichte Version **1.2.0**.
-Der Entwicklungsstand im Monorepo verwendet bereits Monaco 41.0.0 und
-`monaco-languageclient` 11.1.0. Bei anderen Versionen zuerst die passenden
-Abhängigkeiten mit `npm view @findsl/editor@<version> peerDependencies` prüfen.
-
 `react` und (über `@findsl/editor`) der Monaco-Stack sind **`peerDependencies`**:
 
 ```bash
-npm install -D @codingame/esbuild-import-meta-url-plugin@1.0.3
-npm i @findsl/editor-react@1.2.0 @findsl/editor@1.2.0 @findsl/web@1.2.0 react@19 react-dom@19 \
-  monaco-languageclient@10.7.0 \
-  @codingame/monaco-vscode-api@25.1.2 \
-  @codingame/monaco-vscode-editor-api@25.1.2 \
-  @codingame/monaco-vscode-configuration-service-override@25.1.2
+npm i @findsl/editor-react @findsl/editor @findsl/web react@19 react-dom@19 \
+  "monaco-languageclient@^11.1.0" \
+  @codingame/monaco-vscode-api@41.0.0 \
+  @codingame/monaco-vscode-editor-api@41.0.0 \
+  @codingame/monaco-vscode-configuration-service-override@41.0.0
 ```
 
 Worker hosten (wie `@findsl/editor`): `findsl-editor-copy-worker` als
 `prebuild`/`predev` → `public/findsl-web/`. Vite-Konfiguration
-(`worker.format: 'es'`, `optimizeDeps`) siehe README von `@findsl/editor`.
+(`worker.format: 'es'`, `optimizeDeps`) siehe README von `@findsl/editor`;
+zusätzlich `'@findsl/editor-react'` in `optimizeDeps.exclude` aufnehmen.
 
 ## Verwendung
 
@@ -41,7 +36,7 @@ function Playground() {
   return (
     <FindslEditor
       ref={ref}
-      defaultValue={'modul beispiel\n'}
+      defaultValue={'konst FREIBETRAG: Euro = 5.000\n'}
       theme="auto"                                  // Wechsel wird live angewandt
       appearance={{ fontFamily: "'IBM Plex Mono', monospace" }}
       onChange={(code) => { /* Ergebnisse veralten */ }}
@@ -80,7 +75,8 @@ const FindslEditor = dynamic(
 | `workerUrl` | Worker-URL (Mount-Zeit; Wechsel ⇒ Re-Mount) |
 | `theme` | `'light' \| 'dark' \| 'auto' \| ThemeSpec` — Wechsel **live** via `setTheme` |
 | `appearance` / `behavior` | Optik / Verhalten (Mount-Zeit) |
-| `onChange(code)` / `onRun` / `onError` / `onReady(handle)` | Callbacks |
+| `onChange(code)` / `onRun` / `onReady(handle)` | Callbacks |
+| `onError(err, context)` | Fehler; `context === 'mount'`, wenn der Editor nicht starten konnte. Ohne Callback: `console.warn` |
 | `className` / `style` | Container-`div` |
 
 `FindslEditorRef`: `check()`, `generate(target, opts?)`, `evaluate(expr)`,

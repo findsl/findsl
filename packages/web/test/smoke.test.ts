@@ -77,6 +77,23 @@ describe('@findsl/web — Worker-API (Node-Smoke)', () => {
         expect(r.artifact?.text ?? r.artifact?.mermaid).toBeTruthy();
     });
 
+    it.each<Target>(['java', 'ts', 'js'])(
+        'generate %s: fehlerhaftes Dokument liefert Diagnosen statt Code (#82)', async (target) => {
+            const { shared } = createFindslServices(EmptyFileSystem);
+            const u = 'inmemory://playground/kaputt.findsl';
+            const doc = shared.workspace.LangiumDocumentFactory.fromString(
+                'fn F(x: Ganzzahl): Ganzzahl = unbekannt(x)\n', URI.parse(u),
+            );
+            shared.workspace.LangiumDocuments.addDocument(doc);
+            await shared.workspace.DocumentBuilder.build([doc], { validation: false });
+
+            const r = await runGenerate(shared, u, target);
+            expect(r.ok).toBe(false);
+            expect(r.artifact).toBeUndefined();
+            expect(r.error).toContain('unbekannt');
+            expect(r.diagnostics).toHaveLength(1);
+        });
+
     it('generate: führende Ziffer im Dateinamen → gültiger Identifier', async () => {
         const { shared } = createFindslServices(EmptyFileSystem);
         const u = 'inmemory://playground/2024-reform.findsl';

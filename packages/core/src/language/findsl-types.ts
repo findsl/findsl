@@ -208,6 +208,12 @@ export class TypeEnv {
         return this.bindings.get(name) ?? this.parent?.lookup(name);
     }
     child(): TypeEnv { return new TypeEnv(this); }
+    /** Alle sichtbaren Namen inkl. äußerer Scopes (für Namens-Vorschläge). */
+    names(): Set<string> {
+        const out = this.parent?.names() ?? new Set<string>();
+        for (const n of this.bindings.keys()) out.add(n);
+        return out;
+    }
 }
 
 /**

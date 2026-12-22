@@ -6,9 +6,8 @@
  *     Aufzählungen werden in einer Modul-Environment registriert.
  *   - Wertet alle in den drei Beispieldateien tatsächlich verwendeten
  *     Expressions/Statements aus.
- *   - Ungebundene PascalCase-Identifier ohne folgenden Call werden als
- *     `SymbolValue` aufgelöst — Fallback für noch-nicht-deklarierte
- *     Aufzählungs-Werte (`Grundtarif`, `Splitting`, `I` … `VI`).
+ *   - Aufzählungs-Werte sind `SymbolValue`s in der Modul-Environment
+ *     (eingebaut, importiert oder lokal). Ungebundene Namen sind Fehler.
  *   - Cross-Modul-Imports sind im Skelett bewusst nicht aufgelöst; importierte
  *     Symbole bleiben ungebunden und liefern den entsprechenden Lookup-
  *     Fehler erst bei tatsächlicher Verwendung.
@@ -100,6 +99,7 @@ import {
     type Range,
     type WaehleExpr,
 } from '../language/generated/ast.js';
+import { BUILTIN_ENUMS } from '../language/findsl-types.js';
 import { resolveImportPath } from '../language/import-path.js';
 import {
     applyMoneyAnnotation,
@@ -141,7 +141,7 @@ export interface ModuleRegistry {
  * Modul-Environment und liefert sie zusammen mit den `prüfe`-Blöcken zurück.
  *
  * Reihenfolge:
- *   1. Builtins
+ *   1. Werte der eingebauten Aufzählungen (SPEC § 8.5)
  *   2. Importierte Symbole (aus der Registry)
  *   3. Datensätze (Konstruktoren)
  *   4. Aufzählungs-Werte (als SymbolValues)
@@ -155,7 +155,13 @@ export function interpretProgram(
     sink?: AusgabeSink,
     filePath?: string,
 ): InterpretedModule {
-    const env = new Environment(null, sink);
+    // Eigener äußerer Scope, damit Importe und lokale Deklarationen die
+    // eingebauten Aufzählungs-Werte überdecken können.
+    const builtins = new Environment(null, sink);
+    for (const e of BUILTIN_ENUMS) {
+        for (const v of e.values) builtins.define(v, new SymbolValue(v));
+    }
+    const env = builtins.child();
     // Keine freien Builtin-Funktionen mehr (seit 2026-05-18): § 11-Stdlib
     // ist Empfänger-Methode (Dispatch in `applyChainOp`/`scalarRoundingValue`
     // /`textMethodValue`/`listMethodValue`), kein Environment-Symbol.
@@ -164,7 +170,7 @@ export function interpretProgram(
 
     for (const decl of program.decls) {
         if (isDatensatzDecl(decl)) {
-            env.define(decl.name, new RecordConstructorValue(decl.name, decl));
+            env.define(decl.name, new RecordConstructorValue(decl.name, decl, env));
         }
     }
 
@@ -582,21 +588,14 @@ function evalChainOps(
 }
 
 /**
- * Wurzel-Lookup mit Symbol-Fallback. Wenn der Name in der Environment
- * gebunden ist, gewinnt die Bindung. Sonst: PascalCase-Identifier werden
- * als SymbolValue zurückgegeben (Aufzählungs-artige Werte), camelCase und
- * UPPER_SNAKE-Identifier sind echte Fehler.
+ * Wurzel-Lookup. Aufzählungs-Werte sind in der Modul-Environment gebunden
+ * (eingebaut, importiert oder lokal); ein ungebundener Name ist immer ein
+ * Fehler (#83).
  */
 function resolveAtom(name: string, env: Environment): Value {
     const bound = env.lookup(name);
     if (bound !== undefined) return bound;
-
-    if (isPascalCase(name)) return new SymbolValue(name);
     throw new InterpretError(`Unbekannter Identifier: "${name}".`);
-}
-
-function isPascalCase(name: string): boolean {
-    return /^[A-Z]/.test(name);
 }
 
 function applyChainOp(base: Value, op: ChainOp, env: Environment): Value {
@@ -825,7 +824,10 @@ function constructRecord(
     callerEnv: Environment,
 ): Value {
     const decl = ctor.decl as DatensatzDecl;
-    const callEnv = callerEnv.child();
+    // Feld-Defaults gehören zum deklarierenden Modul (wie Funktions-Defaults
+    // über `captured`), nicht zum Aufrufer: der muss deren Namen weder
+    // importieren noch darf er sie überdecken.
+    const callEnv = (ctor.captured as Environment).child();
 
     const namedArgs = new Map<string, Expr>();
     const positional: Expr[] = [];

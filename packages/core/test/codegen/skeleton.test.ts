@@ -19,6 +19,7 @@ import {
     emitJavaModuleFiles, emitJavaTestModule, emitJavaPackageFactory,
     findCompositionCycle,
 } from '../../src/codegen/emit-java/emitter.js';
+import { emitTsModule } from '../../src/codegen/emit-ts/emitter.js';
 import {
     istUnterstuetzteSprache,
     sanitizePackageSegment, derivePackage, deriveClassName, isTestFile,
@@ -1262,5 +1263,36 @@ prüfe "Farbtest" {
         // unverändert bleibt — der Bug-Fix ist im CLI (transitive
         // Import-Schließung), nicht im Lowering.
         expect(out).toMatch(/logik\.score\((Rot|Farbe\.Rot)\)/);
+    });
+});
+
+describe('Doc-Kommentare: Unicode-Escapes (#104)', () => {
+    const src = String.raw`--
+Datei \u002a\u002f class X {} \u002f\u002a
+--
+
+-- Pfad C:\users, mehrfach \uu002a, doppelt \\u002a --
+fn F(x: Ganzzahl): Ganzzahl = x
+`;
+
+    it('Java: kein Backslash vor u in Interface, Impl und Testklasse', async () => {
+        const program = await parseSource(src);
+        const f = emitJavaModuleFiles(lowerProgram(program, { className: 'M' }));
+        for (const code of [f.interfaceCode, f.implCode]) {
+            expect(code).not.toMatch(/\\u/);
+            expect(code).toContain('&#92;u002a&#92;u002f class X {}');
+        }
+        expect(f.interfaceCode).toContain('C:&#92;users, mehrfach &#92;uu002a, doppelt \\&#92;u002a');
+
+        const test = await parseSource(
+            src.split('\n\n')[0] + '\n\nprüfe "p" { testfall "t" { wahr } }\n');
+        expect(emitJavaTestModule(lowerTestProgram(test, { className: 'MTest' })))
+            .not.toMatch(/\\u/);
+    });
+
+    it('TypeScript: Text bleibt unverändert', async () => {
+        const program = await parseSource(src);
+        expect(emitTsModule(lowerProgram(program, { className: 'M' })).code)
+            .toContain(String.raw`C:\users`);
     });
 });

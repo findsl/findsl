@@ -595,3 +595,68 @@ prüfe "p" {
         expect(msgs).toEqual([]);
     });
 });
+
+describe('Unbekannte Aufzählungs-Werte (#83)', () => {
+    const TARIF = 'aufzählung Tarif { Grund, Splittingtarif }\naufzählung Andere { Rot, Grund }\n';
+
+    it('Tippfehler im falls-Muster trotz sonst-Arm', async () => {
+        const msgs = await typecheck(`${TARIF}
+fn F(t: Tarif): Ganzzahl = wähle (t) {
+    falls Splittingtrif -> 1
+    sonst -> 2
+}
+`);
+        expect(msgs).toEqual([
+            'Unbekannter Identifier: "Splittingtrif". Meintest du "Splittingtarif"?',
+        ]);
+    });
+
+    it('Tippfehler im Vergleich, als Argument und im prüfe-Block', async () => {
+        const msgs = await typecheck(`${TARIF}
+fn F(t: Tarif): Wahrheitswert = t == Splittng
+prüfe "x" { testfall "y" { F(Grnd) } }
+`);
+        expect(msgs).toHaveLength(2);
+        expect(msgs[0]).toContain('"Splittng"');
+        expect(msgs[1]).toContain('"Grnd"');
+    });
+
+    it('Wert einer anderen Aufzählung passt nicht zum Subjekt', async () => {
+        const msgs = await typecheck(`${TARIF}
+fn F(t: Tarif): Ganzzahl = wähle (t) {
+    falls Rot -> 1
+    sonst -> 2
+}
+`);
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]).toContain('passt nicht zum Subjekt');
+    });
+
+    it('gleichnamige Werte zweier Aufzählungen sind im Muster erlaubt', async () => {
+        const msgs = await typecheck(`${TARIF}
+fn F(t: Tarif?): Ganzzahl = wähle (t) {
+    falls nichts -> 0
+    falls Grund -> 1
+    falls Splittingtarif -> 2
+}
+fn G(a: Andere): Ganzzahl = wähle (a) {
+    falls Rot -> 0
+    falls Grund -> 1
+}
+`);
+        expect(msgs).toEqual([]);
+    });
+
+    it('subjektloses wähle: Bedingungen werden geprüft', async () => {
+        const msgs = await typecheck(`
+fn F(x: Ganzzahl): Ganzzahl = wähle {
+    falls x > unbekannt -> 1
+    falls x -> 2
+    sonst -> 3
+}
+`);
+        expect(msgs).toHaveLength(2);
+        expect(msgs[0]).toContain('"unbekannt"');
+        expect(msgs[1]).toContain('Wahrheitswert erwartet');
+    });
+});

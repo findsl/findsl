@@ -7,14 +7,17 @@
   "timezone": "Europe/Berlin",
   "gitAuthor": "devtank42 <261431074+devtank42@users.noreply.github.com>",
   "automerge": false,
-  "dependencyDashboard": {
-    "enabled": true,
-    "title": "Renovate Dependency Dashboard"
-  },
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
   "labels": ["chore"],
   "prConcurrentLimit": 20,
   "prHourlyLimit": 0,
   "packageRules": [
+    {
+      "description": "Für Entwicklung, CI und Release gilt JDK 21 (ADR9). Updates innerhalb der 21er-Reihe bleiben zulässig.",
+      "matchPackageNames": ["java-jdk"],
+      "allowedVersions": "/^21([.]|$)/"
+    },
     {
       "description": "GitHub Actions minor/patch/digest SHA-Bumps (gruppiert). Hält die SHA-Pins in ci.yml/cla.yml/renovate*.yml aktuell — siehe Pin-Hinweis in cla.yml.",
       "matchManagers": ["github-actions"],

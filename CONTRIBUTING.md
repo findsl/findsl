@@ -29,6 +29,10 @@ entgegenstehen — § 69b UrhG bei Angestellten beachten).
 Maßgeblich ist `CLAUDE.md` (Projektkontext) und `SPEC.md`
 (Sprachreferenz). Kurzfassung:
 
+- Für die Java-Runtime und das IntelliJ-Plugin gilt **JDK 21** (ADR9).
+  Wähle lokal JDK 21 als Gradle-JVM. Die Datei `.java-version` gibt die
+  Hauptversion für Versionsmanager vor. Auch CI und Release verwenden
+  Temurin 21. Renovate darf nur innerhalb dieser Java-Reihe aktualisieren.
 - Die Build- und Watch-Skripte verwenden TypeScript 7 über den npm-Alias
   `typescript7`. Für `typescript-eslint` und die Compiler-API im Web-Bundle
   (`packages/web/src/strip-browser.ts`) bleibt `typescript` auf Version 6.

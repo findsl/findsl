@@ -35,7 +35,8 @@ Maßgeblich ist `CLAUDE.md` (Projektkontext) und `SPEC.md`
   Temurin 21. Renovate darf nur innerhalb dieser Java-Reihe aktualisieren.
 - Die Build- und Watch-Skripte verwenden TypeScript 7 über den npm-Alias
   `typescript7`. Für `typescript-eslint` und die Compiler-API im Web-Bundle
-  (`packages/web/src/strip-browser.ts`) bleibt `typescript` auf Version 6.
+  (`packages/core/src/codegen/emit-js/transpile.ts`) bleibt `typescript` auf
+  Version 6.0.x. Renovate begrenzt nur diese direkte Abhängigkeit.
   Verwende zum Bauen die npm-Skripte, damit der richtige Compiler läuft.
 - **TypeScript strict**, 4 Leerzeichen Einrückung, ESM (`.js`-Endung in
   Importen trotz `.ts`-Quellen).

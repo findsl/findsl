@@ -50,6 +50,12 @@
       "matchUpdateTypes": ["major"]
     },
     {
+      "description": "Compiler-API und typescript-eslint benötigen TypeScript 6. Der Build-Compiler läuft separat über den Alias typescript7.",
+      "matchManagers": ["npm"],
+      "matchDepNames": ["typescript"],
+      "allowedVersions": ">=6.0.0 <6.1.0"
+    },
+    {
       "description": "Die Monaco-Pakete müssen dieselbe Version verwenden. monaco-languageclient 11.1 benötigt @codingame 41.x.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["@codingame/monaco-vscode-*"],

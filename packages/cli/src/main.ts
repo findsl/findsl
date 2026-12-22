@@ -16,7 +16,7 @@
  *   papgen      — Programmablaufpläne erzeugen (Mermaid-Markdown oder HTML)
  */
 
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import { NodeFileSystem } from 'langium/node';
 import { URI } from 'langium';
 import * as fs from 'node:fs/promises';
@@ -24,7 +24,13 @@ import * as path from 'node:path';
 import { createFindslServices } from '@findsl/core/language/findsl-module.js';
 import { runPruefe } from '@findsl/core/interpret/pruefe.js';
 import { teamCityReport } from '@findsl/core/interpret/teamcity-reporter.js';
-import { loadModuleGraph, type ParseFile } from '@findsl/core/interpret/module-loader.js';
+import {
+    loadModuleGraph,
+    OutsideRootError,
+    realPath,
+    type ParseFile,
+} from '@findsl/core/interpret/module-loader.js';
+import { isWithinRoot } from '@findsl/core/language/import-path.js';
 import { asImportResolver, buildHeaderRegistry } from '@findsl/core/language/findsl-scope.js';
 import { typeCheckProgram } from '@findsl/core/language/findsl-types.js';
 import { type Program, isProgram } from '@findsl/core/language/generated/ast.js';
@@ -87,36 +93,144 @@ async function collectFindsl(absPath: string, into: Set<string>): Promise<void> 
     }
 }
 
+interface Targets {
+    readonly files: ReadonlyArray<string>;
+    readonly missing: ReadonlyArray<string>;
+    /** Verzeichnis des Ziels, über das eine Datei gefunden wurde. */
+    readonly targetDirs: ReadonlyMap<string, string>;
+}
+
 /**
  * Löst Ziel-Argumente zu einer sortierten Liste absoluter `.findsl`-Pfade
  * auf. `missing` listet nicht-existente Nicht-Glob-Ziele bzw. treffer-
  * lose Glob-Muster für eine hilfreiche Fehlermeldung.
  */
-async function resolveTargets(
-    targets: ReadonlyArray<string>,
-): Promise<{ files: string[]; missing: string[] }> {
-    const set = new Set<string>();
+async function resolveTargets(targets: ReadonlyArray<string>): Promise<Targets> {
+    const targetDirs = new Map<string, string>();
     const missing: string[] = [];
+    const collect = async (absPath: string, targetDir: string): Promise<void> => {
+        const found = new Set<string>();
+        await collectFindsl(absPath, found);
+        for (const file of found) {
+            // Mehrere Ziele treffen dieselbe Datei: das äußere Verzeichnis gilt.
+            const known = targetDirs.get(file);
+            if (known === undefined || targetDir.length < known.length) {
+                targetDirs.set(file, targetDir);
+            }
+        }
+    };
     for (const t of targets) {
         if (GLOB_MAGIC.test(t)) {
+            const segments = t.split(/[\\/]/);
+            const fixed = segments.slice(0, segments.findIndex((s) => GLOB_MAGIC.test(s)));
+            const globDir = path.resolve(`${fixed.join('/')}${fixed.length > 0 ? '/' : ''}`);
             let any = false;
             for await (const m of fsGlob(t)) {
                 any = true;
-                await collectFindsl(path.resolve(String(m)), set);
+                await collect(path.resolve(String(m)), globDir);
             }
             if (!any) missing.push(t);
         } else {
             const abs = path.resolve(t);
+            let isDirectory;
             try {
-                await fs.stat(abs);
+                isDirectory = (await fs.stat(abs)).isDirectory();
             } catch {
                 missing.push(t);
                 continue;
             }
-            await collectFindsl(abs, set);
+            await collect(abs, isDirectory ? abs : path.dirname(abs));
         }
     }
-    return { files: [...set].sort(), missing };
+    return { files: [...targetDirs.keys()].sort(), missing, targetDirs };
+}
+
+/** Meldet fehlende Ziele; ohne eine einzige Datei endet das Programm. */
+function requireFiles({ files, missing }: Targets): void {
+    for (const m of missing) {
+        console.error(`✗ Kein Treffer / keine Datei: ${m}`);
+    }
+    if (files.length === 0) {
+        console.error('✗ Keine .findsl-Dateien gefunden.');
+        process.exit(1);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Projektverzeichnis — Grenze für `verwende … aus "…"` (#73, #88)
+// ---------------------------------------------------------------------------
+
+const ROOT_OPTION = [
+    '--root <verzeichnis>',
+    'Projektverzeichnis: Importe dürfen nur Dateien darin laden (Standard: '
+    + 'das Arbeitsverzeichnis, wenn das Ziel darin liegt, sonst das '
+    + 'Verzeichnis des Ziels)',
+] as const;
+
+const ROOT_HINT = ' Mit --root <verzeichnis> lässt sich ein anderes Projektverzeichnis angeben.';
+
+/** Liefert zu jeder Datei ihr Projektverzeichnis. Endet bei ungültigem `--root`. */
+async function projectRoots(
+    { files, targetDirs }: Targets, option: string | undefined,
+): Promise<(file: string) => string> {
+    if (option === undefined) {
+        const cwd = process.cwd();
+        return (file) => isWithinRoot(realPath(file), realPath(cwd))
+            ? cwd : targetDirs.get(file) ?? path.dirname(file);
+    }
+    const root = path.resolve(option);
+    const isDirectory = await fs.stat(root).then((s) => s.isDirectory(), () => false);
+    if (!isDirectory) {
+        console.error(`✗ --root: Verzeichnis nicht gefunden: ${option}`);
+        process.exit(1);
+    }
+    const outside = files.filter((f) => !isWithinRoot(realPath(f), realPath(root)));
+    for (const f of outside) {
+        console.error(`✗ ${disp(f)} liegt außerhalb von --root ${option}.`);
+    }
+    if (outside.length > 0) process.exit(1);
+    return () => root;
+}
+
+/** Commander-Parser für Optionen mit festen Werten (Groß/klein egal). */
+function oneOf<T extends string>(...allowed: ReadonlyArray<T>): (value: string) => T {
+    return (value) => {
+        const hit = allowed.find((a) => a === value.toLowerCase());
+        if (hit === undefined) {
+            throw new InvalidArgumentError(`Erlaubt sind: ${allowed.join(', ')}.`);
+        }
+        return hit;
+    };
+}
+
+/**
+ * Prüfung vor `docgen`/`papgen`: Aus einer Datei mit Syntaxfehlern entstünde
+ * unbemerkt eine unvollständige Ausgabe — dann endet das Programm, bevor
+ * etwas geschrieben wird. Andere Fehler verfälschen die Ausgabe nicht und
+ * werden nur gemeldet.
+ */
+async function rejectSyntaxErrors(files: ReadonlyArray<string>): Promise<void> {
+    const { shared } = createFindslServices(NodeFileSystem, 'production').Findsl;
+    let broken = false;
+    for (const file of files) {
+        const document = shared.workspace.LangiumDocumentFactory.fromString(
+            await fs.readFile(file, 'utf-8'), URI.file(file));
+        await shared.workspace.DocumentBuilder.build([document], { validation: true });
+        const errors = lineDiagnostics(document).filter((d) => d.severity === 'error');
+        if (errors.length === 0) continue;
+
+        const { lexerErrors, parserErrors } = document.parseResult;
+        if (lexerErrors.length + parserErrors.length === 0) {
+            console.error(`⚠ ${disp(file)}: ${errors.length} Fehler, Details mit "findsl parse".`);
+            continue;
+        }
+        broken = true;
+        console.error(`✗ ${disp(file)}: Syntaxfehler, es wurde nichts erzeugt.`);
+        for (const d of errors) {
+            console.error(`  ${d.line}:${d.col}  ${d.severity.padEnd(7)}  ${d.message}`);
+        }
+    }
+    if (broken) process.exit(1);
 }
 
 /** Anzeigename eines Pfads: relativ zum CWD, sonst absolut. */
@@ -135,22 +249,19 @@ program
         + '"examples/**/*.findsl" — Muster in Anführungszeichen setzen, '
         + 'sonst expandiert die Shell sie selbst')
     .option('-v, --verbose', 'Zusätzliche Ausgabe mit AST-Übersicht')
+    .option(...ROOT_OPTION)
     .addHelpText('after', `
 Beispiele:
   $ findsl parse examples/kst/kst.findsl       eine Datei
   $ findsl parse examples/kst                  Verzeichnis (rekursiv)
   $ findsl parse 'examples/**/*.findsl'        Glob-Muster (quoten!)
   $ findsl parse examples/kst examples/gewst   mehrere Ziele`)
-    .action(async (ziele: string[], options: { verbose?: boolean }) => {
+    .action(async (ziele: string[], options: { verbose?: boolean; root?: string }) => {
         const services = createFindslServices(NodeFileSystem, 'production').Findsl;
-        const { files, missing } = await resolveTargets(ziele);
-        for (const m of missing) {
-            console.error(`✗ Kein Treffer / keine Datei: ${m}`);
-        }
-        if (files.length === 0) {
-            console.error('✗ Keine .findsl-Dateien gefunden.');
-            process.exit(1);
-        }
+        const targets = await resolveTargets(ziele);
+        requireFiles(targets);
+        const { files, missing } = targets;
+        const rootOf = await projectRoots(targets, options.root);
 
         let errorFiles = 0;
         for (const fullPath of files) {
@@ -164,7 +275,7 @@ Beispiele:
             );
 
             const all = await collectDiagnostics(
-                fullPath, document, services, path.dirname(fullPath));
+                fullPath, document, services, rootOf(fullPath), ROOT_HINT);
             const errors   = all.filter((d) => d.severity === 'error');
             const warnings = all.filter((d) => d.severity === 'warning');
             const infos    = all.filter((d) => d.severity === 'info' || d.severity === 'hint');
@@ -198,6 +309,16 @@ Beispiele:
         process.exit(errorFiles > 0 || missing.length > 0 ? 1 : 0);
     });
 
+/** Diagnosen des Validators in Zeilenform. */
+function lineDiagnostics(document: LangiumDocument): LineDiag[] {
+    return (document.diagnostics ?? []).map((d) => ({
+        line:     d.range.start.line + 1,
+        col:      d.range.start.character + 1,
+        severity: severityName(d.severity) as LineDiag['severity'],
+        message:  typeof d.message === 'string' ? d.message : d.message.value,
+    }));
+}
+
 /**
  * Alle Diagnosen einer mit `validation: true` gebauten Datei: Validator plus
  * Cross-Module-Pass. EINE Quelle für `parse` und `codegen`, damit `codegen`
@@ -208,13 +329,9 @@ async function collectDiagnostics(
     document: LangiumDocument,
     services: ReturnType<typeof createFindslServices>['Findsl'],
     allowedRoot: string,
+    rootHint = '',
 ): Promise<LineDiag[]> {
-    const singleDiags: LineDiag[] = (document.diagnostics ?? []).map((d) => ({
-        line:     d.range.start.line + 1,
-        col:      d.range.start.character + 1,
-        severity: severityName(d.severity) as LineDiag['severity'],
-        message:  typeof d.message === 'string' ? d.message : d.message.value,
-    }));
+    const singleDiags = lineDiagnostics(document);
 
     // Cross-Module-Pass: nur wenn das Eingangs-Modul parsefähig war.
     // `isProgram` narrowt zugleich `value` (AstNode | undefined) auf
@@ -223,7 +340,7 @@ async function collectDiagnostics(
     const crossDiags = (document.parseResult.lexerErrors.length === 0
         && document.parseResult.parserErrors.length === 0
         && isProgram(entry))
-        ? await crossModuleDiagnostics(absFile, entry, services, allowedRoot)
+        ? await crossModuleDiagnostics(absFile, entry, services, allowedRoot, rootHint)
         : [];
     return mergeDiagnostics(singleDiags, crossDiags);
 }
@@ -244,6 +361,7 @@ async function crossModuleDiagnostics(
     entryProgram: Program,
     services: ReturnType<typeof createFindslServices>['Findsl'],
     allowedRoot: string,
+    rootHint: string,
 ): Promise<LineDiag[]> {
     if (entryProgram.imports.length === 0) return [];
 
@@ -270,14 +388,15 @@ async function crossModuleDiagnostics(
     let modules;
     try {
         // Path-Traversal-Schutz (Issue #73): `verwende … aus "…"` darf
-        // nur Dateien unter `allowedRoot` laden (`parse`: Verzeichnis der
-        // Einstiegsdatei, `codegen`: Basisverzeichnis) — keine
+        // nur Dateien unter `allowedRoot` laden (`parse`: Projektverzeichnis,
+        // `codegen`: Basisverzeichnis) — keine
         // `../../../etc/passwd.findsl`-Eskapaden.
         modules = await loadModuleGraph(entryAbs, parse, { allowedRoot });
     } catch (err) {
         return [{
             line: 1, col: 1, severity: 'error',
-            message: `Modul-Graph konnte nicht geladen werden: ${(err as Error).message}`,
+            message: `Modul-Graph konnte nicht geladen werden: ${(err as Error).message}`
+                + (err instanceof OutsideRootError ? rootHint : ''),
         }];
     }
 
@@ -333,27 +452,24 @@ program
     .option('--reporter <fmt>',
         'Ausgabeformat: human (lesbar) | teamcity (TeamCity Service Messages '
         + 'für IntelliJs Test-Runner-Fenster)', 'human')
+    .option(...ROOT_OPTION)
     .addHelpText('after', `
 Beispiele:
   $ findsl test examples/kst/kst.test.findsl   eine Test-Datei
   $ findsl test examples                       alle Tests rekursiv
   $ findsl test 'examples/**/*.test.findsl'    Glob-Muster (quoten!)
   $ findsl test examples/kst --reporter=teamcity   für IntelliJ`)
-    .action(async (ziele: string[], options: { verbose?: boolean; reporter?: string }) => {
+    .action(async (ziele: string[], options: { verbose?: boolean; reporter: string; root?: string }) => {
         const teamcity = options.reporter === 'teamcity';
-        if (options.reporter && options.reporter !== 'human' && !teamcity) {
+        if (options.reporter !== 'human' && !teamcity) {
             console.error(`✗ Unbekannter --reporter „${options.reporter}" — erlaubt: human | teamcity.`);
             process.exit(2);
         }
         const services = createFindslServices(NodeFileSystem, 'production').Findsl;
-        const { files, missing } = await resolveTargets(ziele);
-        for (const m of missing) {
-            console.error(`✗ Kein Treffer / keine Datei: ${m}`);
-        }
-        if (files.length === 0) {
-            console.error('✗ Keine .findsl-Dateien gefunden.');
-            process.exit(1);
-        }
+        const targets = await resolveTargets(ziele);
+        requireFiles(targets);
+        const { files, missing } = targets;
+        const rootOf = await projectRoots(targets, options.root);
 
         let gTotal = 0, gPassed = 0, gFailed = 0, gErrored = 0;
         let fileFailures = 0;
@@ -398,11 +514,12 @@ Beispiele:
             try {
                 // Path-Traversal-Schutz (Issue #73): siehe `crossModuleDiagnostics`.
                 const modules = await loadModuleGraph(fullPath, parseFile, {
-                    allowedRoot: path.dirname(fullPath),
+                    allowedRoot: rootOf(fullPath),
                 });
                 report = runPruefe(modules);
             } catch (err) {
-                const msg = (err as Error).message;
+                const msg = (err as Error).message
+                    + (err instanceof OutsideRootError ? ROOT_HINT : '');
                 if (msg !== 'parse-error') {
                     console.error(`✗ ${disp(fullPath)}: ${msg}`);
                 }
@@ -484,7 +601,8 @@ program
         'beliebig viele Ziele: einzelne Dateien, Verzeichnisse (rekursiv) '
         + 'oder Glob-Muster wie "examples/**/*.findsl" — Muster in '
         + 'Anführungszeichen setzen, sonst expandiert die Shell sie selbst')
-    .option('-f, --format <fmt>', 'md | html | pdf | all', 'all')
+    .option('-f, --format <fmt>', 'md | html | pdf | all',
+        oneOf('md', 'html', 'pdf', 'all'), 'all')
     .option('-o, --out <ziel>', 'Ausgabe-Basisname (ohne Endung)', 'doc')
     .option('-k, --kopf <datei>', 'Markdown-Datei mit Front-Matter für '
         + 'Titelseite/Einleitung (fehlt sie, werden Titel/Untertitel '
@@ -501,14 +619,10 @@ Beispiele:
         const { buildDocModel } = await import('@findsl/core/docgen/model.js');
         const { renderMarkdown } = await import('@findsl/core/docgen/markdown.js');
         const { ladeKopf, aufloesenKopf } = await import('@findsl/core/docgen/kopf.js');
-        const { files, missing } = await resolveTargets(pfade);
-        for (const m of missing) {
-            console.error(`✗ Kein Treffer / keine Datei: ${m}`);
-        }
-        if (files.length === 0) {
-            console.error(`✗ Keine .findsl-Dateien gefunden (${pfade.join(', ')}).`);
-            process.exit(1);
-        }
+        const targets = await resolveTargets(pfade);
+        requireFiles(targets);
+        const { files, missing } = targets;
+        await rejectSyntaxErrors(files);
         const model = await buildDocModel(files);
         // Explizite Kopf-Datei hat Vorrang; fehlt sie, Titel/Untertitel
         // aus dem ersten Modul ableiten.
@@ -518,7 +632,7 @@ Beispiele:
             model,
         );
         const stand = new Date().toISOString().slice(0, 10);
-        const fmt = options.format.toLowerCase();
+        const fmt = options.format;
         const want = (f: string): boolean => fmt === 'all' || fmt === f;
         const base = path.resolve(options.out);
         // Zielverzeichnis anlegen, damit `-o <dir>/out/<name>` ohne
@@ -541,14 +655,10 @@ Beispiele:
             await fs.writeFile(`${base}.pdf`, await renderPdf(model, { stand, kopf }));
             written.push(`${base}.pdf`);
         }
-        if (written.length === 0) {
-            console.error(`✗ Unbekanntes Format "${options.format}" (md|html|pdf|all).`);
-            process.exit(1);
-        }
         const decls = model.modules.reduce((n, m) => n + m.decls.length, 0);
         console.log(`✓ ${model.modules.length} Module, ${decls} Deklarationen → `
             + written.map((w) => path.basename(w)).join(', '));
-        process.exit(0);
+        process.exit(missing.length > 0 ? 1 : 0);
     });
 
 program
@@ -1035,11 +1145,14 @@ program
         'beliebig viele Ziele: einzelne Dateien, Verzeichnisse (rekursiv) '
         + 'oder Glob-Muster wie "examples/**/*.findsl" — Muster in '
         + 'Anführungszeichen setzen, sonst expandiert die Shell sie selbst')
-    .option('-f, --format <fmt>', 'mermaid | html (self-contained, klickbare Links)', 'mermaid')
-    .option('--detail <stufe>', 'struktur | voll', 'struktur')
-    .option('--params <modus>', 'symbole (Parameter als Eingabe-Symbole, Default) | inline', 'symbole')
+    .option('-f, --format <fmt>', 'mermaid | html (self-contained, klickbare Links)',
+        oneOf('mermaid', 'html'), 'mermaid')
+    .option('--detail <stufe>', 'struktur | voll', oneOf('struktur', 'voll'), 'struktur')
+    .option('--params <modus>', 'symbole (Parameter als Eingabe-Symbole, Default) | inline',
+        oneOf('symbole', 'inline'), 'symbole')
     .option('--theme <name>', 'default | neutral | dark | forest (nur -f mermaid; '
-        + 'HTML folgt dem OS-Hell/Dunkel)', 'default')
+        + 'HTML folgt dem OS-Hell/Dunkel)',
+        oneOf('default', 'neutral', 'dark', 'forest'), 'default')
     .option('--no-farben', 'semantische Knoten-Färbung abschalten')
     .option('--ohne-intern', 'interne (_-)Funktionen weglassen — nur öffentliche API')
     .option('-o, --out <ziel>', 'Ausgabe-Basisname (ohne Endung)', 'papgen')
@@ -1050,30 +1163,19 @@ Beispiele:
     .action(async (
         pfade: string[],
         options: {
-            format: string; detail: string; params: string;
-            theme: string; farben: boolean; ohneIntern?: boolean; out: string;
+            format: 'mermaid' | 'html';
+            detail: 'struktur' | 'voll';
+            params: 'symbole' | 'inline';
+            theme: 'default' | 'neutral' | 'dark' | 'forest';
+            farben: boolean; ohneIntern?: boolean; out: string;
         },
     ) => {
-        const fmt = options.format.toLowerCase();
-        if (fmt !== 'mermaid' && fmt !== 'html') {
-            console.error(`✗ Unbekanntes Format "${options.format}" (mermaid | html).`);
-            process.exit(1);
-        }
-        const detail: 'struktur' | 'voll' = options.detail === 'voll' ? 'voll' : 'struktur';
-        const params: 'inline' | 'symbole' = options.params === 'inline' ? 'inline' : 'symbole';
-        const THEMES = ['default', 'neutral', 'dark', 'forest'] as const;
-        type Theme = (typeof THEMES)[number];
-        const theme: Theme = (THEMES as ReadonlyArray<string>).includes(options.theme)
-            ? options.theme as Theme : 'default';
+        const { format: fmt, detail, params, theme } = options;
         const { buildPapModel } = await import('@findsl/core/papgen/model.js');
-        const { files, missing } = await resolveTargets(pfade);
-        for (const m of missing) {
-            console.error(`✗ Kein Treffer / keine Datei: ${m}`);
-        }
-        if (files.length === 0) {
-            console.error(`✗ Keine .findsl-Dateien gefunden (${pfade.join(', ')}).`);
-            process.exit(1);
-        }
+        const targets = await resolveTargets(pfade);
+        requireFiles(targets);
+        const { files, missing } = targets;
+        await rejectSyntaxErrors(files);
         try {
             const model = await buildPapModel(files, {
                 detail, params, publicOnly: !!options.ohneIntern,

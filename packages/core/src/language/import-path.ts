@@ -34,8 +34,8 @@ export function resolveImportPath(importingFileAbs: string, rawSource: string): 
  * Direktive Dateien außerhalb des erlaubten Projekt-Basis-Verzeichnisses
  * öffnet (Path-Traversal). `allowedRoot` zählt selbst als „innerhalb".
  *
- * Beide Pfade müssen absolut/normalisiert sein (kein Symlink-Resolving —
- * der Loader normalisiert ohnehin via `path.normalize`/`path.resolve`).
+ * Reiner Textvergleich absoluter Pfade. Symbolische Links muss der Aufrufer
+ * vorher auflösen (macht `loadModuleGraph`, #105).
  */
 export function isWithinRoot(absPath: string, allowedRoot: string): boolean {
     const root = path.normalize(allowedRoot);

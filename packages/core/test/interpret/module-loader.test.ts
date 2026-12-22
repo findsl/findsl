@@ -8,6 +8,7 @@ import { createFindslServices } from '../../src/language/findsl-module.js';
 import {
     listImportSources,
     loadModuleGraph,
+    OutsideRootError,
     type ParseFile,
 } from '../../src/interpret/module-loader.js';
 import { InterpretError } from '../../src/interpret/values.js';
@@ -211,6 +212,61 @@ describe('loadModuleGraph allowedRoot', () => {
         await expect(
             loadModuleGraph(entry, buildParser(), { allowedRoot: root }),
         ).rejects.toThrow(/Einstiegsdatei .* liegt außerhalb/);
+    });
+
+    // Windows erlaubt symbolische Links nur mit besonderen Rechten.
+    describe.skipIf(process.platform === 'win32')('symbolische Links (#105)', () => {
+        async function project(): Promise<{ root: string; outside: string }> {
+            const root = await fs.mkdtemp(path.join(tmpDir, 'link-root-'));
+            const outside = await fs.mkdtemp(path.join(tmpDir, 'link-outside-'));
+            await fs.writeFile(path.join(outside, 'geheim.findsl'), 'konst X: Dezimal = 1\n');
+            await fs.mkdir(path.join(root, 'innen'));
+            await fs.writeFile(path.join(root, 'innen', 'a.findsl'), 'konst X: Dezimal = 1\n');
+            return { root, outside };
+        }
+        const entryFor = async (root: string, source: string): Promise<string> => {
+            const entry = path.join(root, 'entry.findsl');
+            await fs.writeFile(entry, `verwende {X} aus "${source}"\nkonst Y: Dezimal = X\n`);
+            return entry;
+        };
+
+        it('Datei-Link nach außen wird abgelehnt', async () => {
+            const { root, outside } = await project();
+            await fs.symlink(path.join(outside, 'geheim.findsl'), path.join(root, 'link.findsl'));
+            const entry = await entryFor(root, './link');
+            await expect(loadModuleGraph(entry, buildParser(), { allowedRoot: root }))
+                .rejects.toThrow(OutsideRootError);
+        });
+
+        it('Verzeichnis-Link nach außen wird abgelehnt, auch bei fehlender Datei', async () => {
+            const { root, outside } = await project();
+            await fs.symlink(outside, path.join(root, 'ordner'));
+            for (const source of ['./ordner/geheim', './ordner/fehlt']) {
+                const entry = await entryFor(root, source);
+                await expect(loadModuleGraph(entry, buildParser(), { allowedRoot: root }))
+                    .rejects.toThrow(OutsideRootError);
+            }
+        });
+
+        it('Link innerhalb des Projekts ist zulässig', async () => {
+            const { root } = await project();
+            await fs.symlink(path.join(root, 'innen'), path.join(root, 'ordner'));
+            const entry = await entryFor(root, './ordner/a');
+            const order = await loadModuleGraph(entry, buildParser(), { allowedRoot: root });
+            expect(order.map(base)).toEqual(['a.findsl', 'entry.findsl']);
+        });
+
+        it('Projekt, das selbst über einen Link geöffnet wird, lädt', async () => {
+            const { root } = await project();
+            await entryFor(root, './innen/a');
+            const link = `${root}-link`;
+            await fs.symlink(root, link);
+            for (const allowedRoot of [link, root]) {
+                const order = await loadModuleGraph(
+                    path.join(link, 'entry.findsl'), buildParser(), { allowedRoot });
+                expect(order).toHaveLength(2);
+            }
+        });
     });
 
     it('Ohne allowedRoot bleibt Verhalten unverändert (kein Check)', async () => {

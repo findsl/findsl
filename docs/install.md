@@ -7,7 +7,7 @@ Anwendungsfall passende.
 
 | Variante | Zielgruppe | Bezugsquelle |
 |---|---|---|
-| **VS Code Extension** | Steuerberater\:innen, Anwender\:innen | [GitHub Releases](https://github.com/findsl/findsl/releases) |
+| **VS Code Extension** | Steuerberater\:innen, Anwender\:innen | [GitHub Releases](https://github.com/findsl/findsl/releases) / [Open VSX](https://open-vsx.org/extension/devtank42/findsl) |
 | **IntelliJ-/JetBrains-Plugin** | Anwender\:innen von JetBrains-IDEs ab 2024.2 | [GitHub Releases](https://github.com/findsl/findsl/releases) |
 | **Natives CLI-Binary** | Kommandozeilen-Nutzung, CI-Skripte | [GitHub Releases](https://github.com/findsl/findsl/releases) |
 | **npm-Pakete** | Entwickler\:innen, eigene Tooling-Pipelines | `npm install @findsl/cli` |
@@ -36,8 +36,10 @@ ist für den Editorbetrieb optional.
    zusammen mit dem zugehörigen Modul öffnen.
 3. Über einem `prüfe`-Block die Tests starten und das Ergebnis kontrollieren.
 
-Die Erweiterung gibt es nur als Download, nicht im VS Code Marketplace. Für ein
-Update die neue VSIX-Datei auf demselben Weg installieren.
+In Editoren mit [Open VSX](https://open-vsx.org/extension/devtank42/findsl),
+zum Beispiel VSCodium, kannst du direkt nach `devtank42.findsl` suchen. Im
+VS Code Marketplace gibt es die Erweiterung nicht. In VS Code installierst du für
+ein Update die neue VSIX-Datei auf demselben Weg.
 
 ---
 

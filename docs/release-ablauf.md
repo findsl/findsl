@@ -45,14 +45,14 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 
 - [ ] **GPG-Key** erzeugt + auf `keys.openpgp.org` publiziert
 - [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Trusted Publisher je Paket eingetragen (siehe [RELEASING.md](../RELEASING.md))
-- [ ] **Open-VSX-Account** registriert (optional)
+- [ ] **Open-VSX-Account** registriert
 - [ ] **JetBrains-Plugin-Signing-Zertifikat** erzeugt (#245)
 
 ### Checkliste Secrets
 
 Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 
-- [ ] `OVSX_PAT` (optional)
+- [ ] `OVSX_PAT`
 - [ ] `GPG_PRIVATE_KEY`
 - [ ] `GPG_PASSPHRASE`
 - [ ] `JETBRAINS_CERTIFICATE_CHAIN` / `JETBRAINS_PRIVATE_KEY` /
@@ -64,8 +64,8 @@ Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 > `OVSX_PAT` ist dagegen **nicht blockierend**: Fehlt es, wird Open VSX mit
 > Warnung übersprungen, und das `.vsix` hängt trotzdem am GitHub-Release.
 >
-> **Keine Marketplaces:** Die Editor-Plugins gibt es nur als Download am
-> GitHub-Release. `VSCE_PAT` und `JETBRAINS_PUBLISH_TOKEN` deshalb nicht anlegen.
+> **Keine Marketplaces:** Die Editor-Plugins gibt es als Download am
+> GitHub-Release, das `.vsix` zusätzlich über Open VSX. `VSCE_PAT` und `JETBRAINS_PUBLISH_TOKEN` deshalb nicht anlegen.
 > Die Jobs `publish-vscode` und `publish-intellij` überspringen die Uploads dann
 > mit einer Warnung und bleiben grün.
 >
@@ -191,7 +191,7 @@ Diese Job-Spuren müssen grün werden:
 - **GitHub Releases** — Tag `v0.1.1` mit allen Binaries + `SHA256SUMS` da?
 - **npm** — `npm view @findsl/cli version` zeigt `0.1.1`?
   (Pre-Release: `npm view @findsl/cli@next version`)
-- **Open VSX**, falls genutzt — neue Version sichtbar?
+- **Open VSX** — neue Version sichtbar?
   (bei Pre-Releases bewusst übersprungen — siehe Schritt 1)
 - **Java-Generat** — Stichprobe, dass der Output autonom kompiliert:
   ```bash

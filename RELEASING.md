@@ -18,15 +18,15 @@
 | `@findsl/web` | npm | `npm install @findsl/web` (Browser-Bundle: LSP-Worker + check/generate) |
 | `@findsl/editor` | npm | `npm install @findsl/editor` (einbettbarer Monaco-Editor) |
 | `@findsl/editor-react` | npm | `npm install @findsl/editor-react` (React-Komponente um `@findsl/editor`) |
-| VS Code Extension | GitHub Releases | `findsl-<v>.vsix`, Kennung `devtank42.findsl` |
+| VS Code Extension | GitHub Releases + Open VSX | `findsl-<v>.vsix`, Kennung `devtank42.findsl` |
 | IntelliJ-Plugin | GitHub Releases | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl` |
 | Native Binaries | GitHub Releases | `findsl-<v>-{darwin,linux,windows}-{x64,arm64}.{tar.gz,zip}` |
 
 > **Keine Marketplaces:** Die Editor-Plugins werden weder im VS Code Marketplace
-> noch im JetBrains Marketplace veröffentlicht, sondern nur als Download am
-> GitHub-Release angeboten. `release.yml` kann beides noch, überspringt es aber
+> noch im JetBrains Marketplace veröffentlicht, sondern als Download am
+> GitHub-Release angeboten, das `.vsix` zusätzlich über Open VSX. `release.yml` kann beides noch, überspringt es aber
 > ohne die Secrets `VSCE_PAT` und `JETBRAINS_PUBLISH_TOKEN`. Beide nicht
-> anlegen. Mit `OVSX_PAT` lädt der Workflow das `.vsix` außerdem zu Open VSX hoch.
+> anlegen.
 
 > **Hinweis Java-Runtime:** Die Java-Runtime ist **kein** separates Maven-
 > Central-Artefakt mehr. Das CLI bündelt die Runtime-Quellen intern und
@@ -42,7 +42,7 @@ Die folgenden GitHub-Repo-Secrets müssen unter
 
 | Secret | Quelle |
 |---|---|
-| `OVSX_PAT` | `open-vsx.org/user-settings/tokens` (optional) |
+| `OVSX_PAT` | `open-vsx.org/user-settings/tokens` |
 | `GPG_PRIVATE_KEY` | `gpg --armor --export-secret-keys <key-id>` (vollständiger ASCII-Block) |
 | `GPG_PASSPHRASE` | Passphrase des GPG-Keys |
 | `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`, `JETBRAINS_PRIVATE_KEY_PASSWORD` | Zertifikat für die Plugin-Signierung (optional) |
@@ -83,7 +83,7 @@ Umgebung nicht.
    gpg --send-keys --keyserver keys.openpgp.org <key-id>
    ```
 2. **npm-Org `findsl`** anlegen, 2FA aktivieren, Automation-Token erstellen.
-3. **Open VSX Account** auf `open-vsx.org` registrieren (GitHub-OAuth, optional).
+3. **Open VSX Account** auf `open-vsx.org` registrieren (GitHub-OAuth).
 
 ## Routine — Release veröffentlichen
 

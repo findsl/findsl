@@ -7,6 +7,7 @@ package org.findsl.intellij
 
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.RunManager
+import com.intellij.execution.WorkingDirectoryNotFoundException
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
 import com.intellij.execution.runners.ProgramRunner
@@ -14,6 +15,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 class FinDslTestRunnerTest : BasePlatformTestCase() {
@@ -49,9 +51,13 @@ class FinDslTestRunnerTest : BasePlatformTestCase() {
         }
         assertNotNull("Start ohne Fehler", error)
         assertTrue(error!!.message, error.message!!.startsWith("FinDSL-CLI konnte nicht gestartet werden"))
+        assertFalse(error.message, error.cause is WorkingDirectoryNotFoundException)
     }
 
     private fun stateWithCli(script: String): FinDslTestCommandLineState {
+        // Das Light-Projekt liegt nur im Speicher; der Prozess braucht ein echtes
+        // Arbeitsverzeichnis, sonst scheitert jeder Start schon daran.
+        Files.createDirectories(Path.of(project.basePath!!))
         val cli = Files.createTempFile("findsl-cli", ".sh")
         Files.writeString(cli, script)
         cli.toFile().setExecutable(true)

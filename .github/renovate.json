@@ -17,6 +17,7 @@
   "packageRules": [
     {
       "description": "Für Entwicklung, CI und Release gilt JDK 21 (ADR9). Updates innerhalb der 21er-Reihe bleiben zulässig.",
+      "matchDatasources": ["java-version"],
       "matchPackageNames": ["java-jdk"],
       "allowedVersions": "/^21([.]|$)/"
     },

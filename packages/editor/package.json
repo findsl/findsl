@@ -1,6 +1,6 @@
 {
   "name": "@findsl/editor",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "EUPL-1.2",
   "repository": {
     "type": "git",
@@ -32,14 +32,14 @@
     "@codingame/monaco-vscode-api": "41.0.0",
     "@codingame/monaco-vscode-configuration-service-override": "41.0.0",
     "@codingame/monaco-vscode-editor-api": "41.0.0",
-    "@findsl/web": "1.2.0",
+    "@findsl/web": "1.3.0",
     "monaco-languageclient": "^11.1.0"
   },
   "devDependencies": {
     "@codingame/monaco-vscode-api": "41.0.0",
     "@codingame/monaco-vscode-configuration-service-override": "41.0.0",
     "@codingame/monaco-vscode-editor-api": "41.0.0",
-    "@findsl/web": "1.2.0",
+    "@findsl/web": "1.3.0",
     "monaco-languageclient": "11.1.0"
   }
 }

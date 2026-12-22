@@ -1,6 +1,6 @@
 {
   "name": "@findsl/web",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "EUPL-1.2",
   "repository": {
     "type": "git",
@@ -29,6 +29,6 @@
     "prepack": "node ../../scripts/license-files.mjs . --third-party"
   },
   "devDependencies": {
-    "@findsl/core": "1.2.0"
+    "@findsl/core": "1.3.0"
   }
 }

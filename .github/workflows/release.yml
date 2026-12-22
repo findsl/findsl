@@ -1,11 +1,16 @@
 # ---------------------------------------------------------------------------
 # Release — Lockstep-Veröffentlichung aller FinDSL-Artefakte
 #
-# Ein Tag = eine Version = sechs Spuren parallel:
+# Ein Tag = eine Version = alle Artefakte:
 #   • @findsl/core, @findsl/cli, @findsl/lsp, @findsl/web,
 #     @findsl/editor, @findsl/editor-react           → npm (Sigstore-Provenance)
 #   • findsl-<version>.vsix                          → VS Code Marketplace + Open VSX
 #   • findsl-<version>-<plattform>.{tar.gz,zip}      → GitHub Release (Node-SEA-Binary)
+#   • findsl-intellij-<version>.zip                  → GitHub Release + JetBrains Marketplace
+#
+# **Reihenfolge:** erst prüfen und alles bauen, dann veröffentlichen (#84, #85).
+#   prepare → verify + vsix + binaries → intellij → npm → release → Marktplätze
+# Scheitert eine Prüfung oder ein Build, wird nichts veröffentlicht.
 #
 # Die Java-Runtime wird **nicht** als Maven-Artefakt veröffentlicht — das CLI
 # emittiert die Runtime-Quellen bei jedem `findsl codegen --lang java` ins
@@ -16,7 +21,9 @@
 # Vor dem Tag MUSS `scripts/sync-version.mjs --set X.Y.Z` gelaufen und committet
 # sein — der `prepare`-Job exit-1t sonst (Tag-Version ≠ VERSION-Datei).
 #
-# **Dry-Run:** `workflow_dispatch` mit `dry_run: true` — baut alles, lädt
+# Der getaggte Commit muss außerdem auf `main` liegen.
+#
+# **Dry-Run:** `workflow_dispatch` mit `dry_run: true` — prüft und baut alles, lädt
 # Artefakte als Workflow-Artefakte hoch, aber **keine** externe Veröffentlichung.
 # Nutzt **keine** Secrets — ideal um Build-Pfade ohne Konten zu prüfen.
 #
@@ -76,6 +83,7 @@ jobs:
   # Garantiert Lockstep: die Version aus dem Tag (`v1.2.3` → `1.2.3`) muss
   # exakt mit der committeten `VERSION`-Datei + allen `package.json` über-
   # einstimmen. Ist sie das nicht, exit mit Fehler — kein Artefakt wird gebaut.
+  # Veröffentlicht wird nur von einem Tag, dessen Commit auf `main` liegt.
   # -------------------------------------------------------------------------
   prepare:
     runs-on: ubuntu-latest
@@ -86,6 +94,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # für den Abgleich mit origin/main
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -102,10 +112,24 @@ jobs:
           set -euo pipefail
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
-            DRY="false"
           else
             VERSION="${DISPATCH_VERSION:-$(cat VERSION)}"
+          fi
+          # Ein manueller Lauf folgt der Eingabe, auch wenn er auf einem Tag startet.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             DRY="${DISPATCH_DRY_RUN:-true}"
+          else
+            DRY="false"
+          fi
+          if [ "$DRY" != "true" ]; then
+            if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+              echo "::error::Veröffentlicht wird nur von einem Tag v*, nicht von $GITHUB_REF."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::Der getaggte Commit liegt nicht auf main."
+              exit 1
+            fi
           fi
           FILE_VERSION="$(cat VERSION)"
           if [ "$VERSION" != "$FILE_VERSION" ]; then
@@ -129,146 +153,28 @@ jobs:
         run: npm run version:check
 
   # -------------------------------------------------------------------------
-  # `npm` — @findsl/core, @findsl/cli, @findsl/lsp
+  # `verify` — derselbe Prüfweg wie auf `main` (ci.yml, #84)
   #
-  # Veröffentlicht mit Sigstore-Provenance (OIDC). Reihenfolge: core zuerst,
-  # dann cli + lsp (beide hängen an core).
-  #
-  # Pre-Releases (Version mit Bindestrich) landen unter dem dist-tag `next`
-  # statt `latest` — sonst würde `npm install @findsl/cli` die Vorabversion
-  # ziehen (npm setzt sonst IMMER `latest`, auch bei `-rc.1`).
+  # Lint, Build, Vitest mit Bundle-Smoke, Java-Gate und IntelliJ-Plugin. Läuft
+  # parallel zu den Builds; `npm` als erste veröffentlichende Spur wartet darauf.
   # -------------------------------------------------------------------------
-  npm:
+  verify:
     needs: prepare
-    runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ needs.prepare.outputs.version }}
-      DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
-      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build (langium:generate + tsc + assets + Browser-Bundle + Editor)
-        run: |
-          npm run langium:generate
-          npm run build
-          npm run -w @findsl/web build:web
-          # @findsl/editor baut NACH @findsl/web (braucht dessen dist-Typen).
-          npm run -w @findsl/editor build:editor
-          # @findsl/editor-react baut NACH @findsl/editor (braucht dessen dist-Typen).
-          npm run -w @findsl/editor-react build:editor-react
-
-      - name: Publish @findsl/core
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG_FLAG=""
-          [ "$PRERELEASE" = "true" ] && TAG_FLAG="--tag next"
-          if [ "$DRY_RUN" = "true" ]; then
-            npm publish -w @findsl/core --dry-run --access public $TAG_FLAG
-          elif npm view "@findsl/core@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice::@findsl/core@$VERSION bereits publiziert — überspringe."
-          else
-            npm publish -w @findsl/core --provenance --access public $TAG_FLAG
-          fi
-
-      - name: Publish @findsl/cli + @findsl/lsp
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG_FLAG=""
-          [ "$PRERELEASE" = "true" ] && TAG_FLAG="--tag next"
-          if [ "$DRY_RUN" = "true" ]; then
-            npm publish -w @findsl/cli --dry-run --access public $TAG_FLAG
-            npm publish -w @findsl/lsp --dry-run --access public $TAG_FLAG
-          else
-            if npm view "@findsl/cli@$VERSION" version >/dev/null 2>&1; then
-              echo "::notice::@findsl/cli@$VERSION bereits publiziert — überspringe."
-            else
-              npm publish -w @findsl/cli --provenance --access public $TAG_FLAG
-            fi
-            if npm view "@findsl/lsp@$VERSION" version >/dev/null 2>&1; then
-              echo "::notice::@findsl/lsp@$VERSION bereits publiziert — überspringe."
-            else
-              npm publish -w @findsl/lsp --provenance --access public $TAG_FLAG
-            fi
-          fi
-
-      - name: Publish @findsl/web (Browser-Bundle)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG_FLAG=""
-          [ "$PRERELEASE" = "true" ] && TAG_FLAG="--tag next"
-          if [ "$DRY_RUN" = "true" ]; then
-            npm publish -w @findsl/web --dry-run --access public $TAG_FLAG
-          elif npm view "@findsl/web@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice::@findsl/web@$VERSION bereits publiziert — überspringe."
-          else
-            npm publish -w @findsl/web --provenance --access public $TAG_FLAG
-          fi
-
-      - name: Publish @findsl/editor (einbettbarer Monaco-Editor)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG_FLAG=""
-          [ "$PRERELEASE" = "true" ] && TAG_FLAG="--tag next"
-          if [ "$DRY_RUN" = "true" ]; then
-            npm publish -w @findsl/editor --dry-run --access public $TAG_FLAG
-          elif npm view "@findsl/editor@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice::@findsl/editor@$VERSION bereits publiziert — überspringe."
-          else
-            npm publish -w @findsl/editor --provenance --access public $TAG_FLAG
-          fi
-
-      - name: Publish @findsl/editor-react (React-Komponente)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG_FLAG=""
-          [ "$PRERELEASE" = "true" ] && TAG_FLAG="--tag next"
-          if [ "$DRY_RUN" = "true" ]; then
-            npm publish -w @findsl/editor-react --dry-run --access public $TAG_FLAG
-          elif npm view "@findsl/editor-react@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice::@findsl/editor-react@$VERSION bereits publiziert — überspringe."
-          else
-            npm publish -w @findsl/editor-react --provenance --access public $TAG_FLAG
-          fi
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
 
   # -------------------------------------------------------------------------
-  # `vsix` — VS Code Marketplace + Open VSX
+  # `vsix` — VS-Code-Extension bauen
   #
-  # Marketplace signiert intern (PAT-Auth genügt). Bei Dry-Run wird das
-  # `.vsix` nur gebaut und als Workflow-Artefakt hochgeladen.
-  #
-  # Pre-Releases (Version mit Bindestrich) überspringen Marketplace + Open VSX:
-  # beide akzeptieren NUR `major.minor.patch` (keine SemVer-Pre-Releases wie
-  # `1.0.0-rc.1`). Das `.vsix` wird trotzdem gebaut und hängt über die
-  # `release`-Spur am GitHub-Release — Tester laden es dort herunter.
+  # Baut das `.vsix` und lädt es als Workflow-Artefakt hoch. Veröffentlicht
+  # wird es erst in `publish-vscode`, nach dem GitHub-Release.
   # -------------------------------------------------------------------------
   vsix:
     needs: prepare
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -311,50 +217,19 @@ jobs:
           name: vsix
           path: findsl-${{ needs.prepare.outputs.version }}.vsix
           retention-days: 14
-
-      - name: Pre-Release — Marketplace/Open VSX übersprungen
-        if: needs.prepare.outputs.prerelease == 'true'
-        run: |
-          echo "::notice::Pre-Release ($VERSION) — VS Marketplace + Open VSX uebersprungen (akzeptieren keine SemVer-Pre-Releases). Das .vsix haengt am GitHub-Release."
-
-      - name: Publish to VS Code Marketplace
-        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.prerelease == 'false'
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        working-directory: apps/vscode
-        run: |
-          set -euo pipefail
-          # Graceful skip wenn das Secret fehlt — analog website-dispatch. Sonst
-          # bräche ein leeres VSCE_PAT den Job hart ab (TF400813) und der
-          # Open-VSX-Schritt DANACH käme nie dran. Das .vsix hängt ohnehin am
-          # GitHub-Release; der Marketplace-Publish ist nachrangig nachholbar.
-          # (secrets.* ist in step-`if` nicht zuverlässig → Prüfung hier.)
-          if [ -z "${VSCE_PAT:-}" ]; then
-            echo "::warning::VSCE_PAT nicht gesetzt — VS-Code-Marketplace-Publish uebersprungen. .vsix haengt am GitHub-Release, Open VSX wird separat publiziert."
-            exit 0
-          fi
-          npx --yes @vscode/vsce publish --no-dependencies --packagePath "../../findsl-${VERSION}.vsix"
-
-      - name: Publish to Open VSX
-        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.prerelease == 'false'
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: |
-          set -euo pipefail
-          # Graceful skip wenn das Secret fehlt (unabhängig vom Marketplace-Schritt).
-          if [ -z "${OVSX_PAT:-}" ]; then
-            echo "::warning::OVSX_PAT nicht gesetzt — Open-VSX-Publish uebersprungen. Das .vsix haengt am GitHub-Release."
-            exit 0
-          fi
-          npx --yes ovsx publish "findsl-${VERSION}.vsix" -p "$OVSX_PAT"
+          if-no-files-found: error
 
   # -------------------------------------------------------------------------
   # `binaries` — Node-SEA pro Host-Plattform
   #
   # Matrix: macOS-Intel, macOS-Apple-Silicon, Linux-x64, Windows-x64. Node
   # SEA cross-kompiliert NICHT — jedes Binary entsteht auf seinem nativen
-  # Runner. Anschließend werden Tar/Zip + SHA256 erzeugt; Linux-Tar
-  # zusätzlich GPG-signiert (detached). macOS/Windows bleiben UNSIGNIERT
+  # Runner. macOS-Labels ohne `-intel` sind ARM (#81). GitHub bricht ARM-Jobs
+  # nach 15 Minuten ab, wenn kein Runner frei wird: „Re-run failed jobs" wählen.
+  # `check-binary.mjs` bricht bei falscher Architektur oder Startfehler ab.
+  # Alle vier Plattformen sind Pflicht.
+  # Anschließend werden Tar/Zip + SHA256 erzeugt; Linux-Tar zusätzlich
+  # GPG-signiert (detached). macOS/Windows bleiben UNSIGNIERT
   # (Entscheidung: keine kostenpflichtigen Zertifikate, Doku in install.md).
   # -------------------------------------------------------------------------
   binaries:
@@ -363,8 +238,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: darwin-arm64
+            archive: tar.gz
+          - os: macos-26-intel
+            target: darwin-x64
             archive: tar.gz
           - os: ubuntu-22.04
             target: linux-x64
@@ -373,6 +251,7 @@ jobs:
             target: windows-x64
             archive: zip
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       TARGET: ${{ matrix.target }}
@@ -396,6 +275,10 @@ jobs:
           npm run build
           npm run bundle
           node scripts/build-binary.mjs all
+
+      - name: Check binaries (Architektur + Start, #81)
+        shell: bash
+        run: node scripts/check-binary.mjs "$TARGET" "$VERSION"
 
       - name: Pack archive (POSIX)
         if: matrix.archive == 'tar.gz'
@@ -475,98 +358,18 @@ jobs:
           if-no-files-found: error
 
   # -------------------------------------------------------------------------
-  # `binary-intel-mac` — Intel-macOS (darwin-x64), BEST-EFFORT
-  #
-  # GitHub-hosted `macos-13`-Runner (Intel) sind für dieses Repo faktisch
-  # nicht verfügbar (queuen endlos), während `macos-14`/arm64 zuverlässig
-  # läuft. Daher als EIGENER, NICHT blockierender Job: der `release`-Job
-  # hat ihn NICHT in `needs`. Bekommt ein Intel-Runner einen Slot, lädt er
-  # das Binary als Artefakt hoch und `release` nimmt es mit; sonst wird das
-  # Release davon NICHT aufgehalten (`continue-on-error`). Kein Secret-
-  # Schritt (GPG-Signatur nur für Linux). Wieder in die `binaries`-Matrix
-  # ziehen, sobald Intel-Runner verlässlich verfügbar sind.
-  # -------------------------------------------------------------------------
-  binary-intel-mac:
-    needs: prepare
-    runs-on: macos-26
-    continue-on-error: true
-    timeout-minutes: 30
-    env:
-      VERSION: ${{ needs.prepare.outputs.version }}
-      TARGET: darwin-x64
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build + Bundle + Binaries (CLI + LSP)
-        run: |
-          npm run langium:generate
-          npm run build
-          npm run bundle
-          node scripts/build-binary.mjs all
-
-      - name: Pack archive (POSIX)
-        shell: bash
-        run: |
-          set -euo pipefail
-          STAGE="findsl-${VERSION}-${TARGET}"
-          mkdir -p "$STAGE"
-          cp packages/cli/dist/findsl "$STAGE/"
-          # AFM-Metriken sind seit #121 ins Binary eingebettet — kein dist/data mehr.
-          if [ -f README.md ]; then cp README.md "$STAGE/"; fi
-          if [ -f LICENSE-COMMERCIAL.md ]; then cp LICENSE-COMMERCIAL.md "$STAGE/"; fi
-          tar -czf "$STAGE.tar.gz" "$STAGE"
-          shasum -a 256 "$STAGE.tar.gz" > "$STAGE.tar.gz.sha256"
-
-      - name: Stage raw binaries — plugin lazy-download (#244)
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p raw
-          cp packages/lsp/dist/findsl-lsp "raw/findsl-lsp-${TARGET}"
-          cp packages/cli/dist/findsl "raw/findsl-${TARGET}"
-
-      - name: Upload artifacts (CLI-Archiv)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: binary-darwin-x64
-          path: |
-            findsl-${{ needs.prepare.outputs.version }}-darwin-x64.*
-          retention-days: 14
-          if-no-files-found: error
-
-      - name: Upload artifacts (rohe Binaries für Plugin)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: raw-binary-darwin-x64
-          path: raw/*
-          retention-days: 14
-          if-no-files-found: error
-
-  # -------------------------------------------------------------------------
-  # `intellij` — IntelliJ-Plugin bauen (+ gated sign/publish), #244
+  # `intellij` — IntelliJ-Plugin bauen (+ gated sign), #244
   #
   # Lädt die rohen Plattform-Binaries (raw-binary-*), generiert daraus das
   # eingebettete checksums.json (Lazy-Download-Manifest, ADR #243) und baut das
   # Plugin. In CI liegen KEINE Binaries in packages/{lsp,cli}/dist/ → embed-Tasks
   # greifen nicht → das Release-Plugin ist schlank (nur Manifest), wie gewollt.
-  # `signPlugin`/`publishPlugin` laufen nur, wenn die jeweiligen Secrets gesetzt
-  # sind (Zertifikat = #245, Marketplace-Token/-Account = Nutzer-Setup); sonst
-  # graceful skip. Wartet auf binary-intel-mac (continue-on-error → blockiert
-  # nicht), damit das Manifest deterministisch auch darwin-x64 enthält.
+  # `signPlugin` läuft nur mit Zertifikat-Secret (#245), sonst graceful skip.
+  # Ein Fehlschlag verhindert das ganze Release (#85). Veröffentlicht wird das
+  # Plugin in `publish-intellij`.
   # -------------------------------------------------------------------------
   intellij:
-    needs: [prepare, binaries, binary-intel-mac]
-    if: always() && needs.binaries.result == 'success'
+    needs: [prepare, binaries]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -627,65 +430,104 @@ jobs:
           fi
           ./gradlew signPlugin --no-daemon --console=plain --stacktrace
 
-      - name: Publish plugin (nur mit Marketplace-Token, kein Pre-Release)
-        if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.prerelease == 'false'
-        working-directory: apps/intellij
-        env:
-          JETBRAINS_PUBLISH_TOKEN: ${{ secrets.JETBRAINS_PUBLISH_TOKEN }}
-          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
-          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
-          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+      # Flaches Verzeichnis: `upload-artifact` behielte sonst die Quellpfade bei,
+      # und `release` fände das Manifest nicht.
+      - name: Stage plugin artifact
         run: |
           set -euo pipefail
-          if [ -z "${JETBRAINS_PUBLISH_TOKEN:-}" ]; then
-            echo "::warning::JETBRAINS_PUBLISH_TOKEN nicht gesetzt — publishPlugin übersprungen (Marketplace-Account/-Token nötig)."
-            exit 0
-          fi
-          # Nicht-blockierend: Die ERSTE Marketplace-Veröffentlichung MUSS laut
-          # JetBrains manuell erfolgen (plugins.jetbrains.com → „Add new plugin",
-          # Plugin-.zip aus dem GH-Release bzw. dem `intellij-plugin`-Artefakt) —
-          # `publishPlugin` (API/Token) greift erst ab der zweiten Version. Ein
-          # Fehlschlag (erste Version noch nicht manuell hochgeladen, Review
-          # ausstehend, transienter Marketplace-Fehler) darf das Release NICHT
-          # kippen — das Plugin-.zip hängt ohnehin am GH-Release.
-          if ! ./gradlew publishPlugin --no-daemon --console=plain --stacktrace; then
-            echo "::warning::publishPlugin fehlgeschlagen — nicht blockierend. Erste Veröffentlichung manuell nötig (plugins.jetbrains.com), danach greift es automatisch. Sonst Token/Review prüfen."
-          fi
+          mkdir -p intellij-plugin
+          cp apps/intellij/build/distributions/*.zip intellij-plugin/
+          cp apps/intellij/src/main/resources/binaries/checksums.json intellij-plugin/
 
       - name: Upload plugin artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: intellij-plugin
-          path: |
-            apps/intellij/build/distributions/*.zip
-            apps/intellij/src/main/resources/binaries/checksums.json
+          path: intellij-plugin/*
           retention-days: 14
           if-no-files-found: error
 
   # -------------------------------------------------------------------------
-  # `release` — GitHub Release mit allen Artefakten
+  # `npm` — alle sechs npm-Pakete
   #
-  # Sammelt vsix + alle Binaries, generiert eine aggregierte SHA256SUMS-
-  # Datei (GPG-signiert) und legt das GitHub Release an. Bei Dry-Run wird
-  # nur eine Zusammenfassung geloggt — kein Release erzeugt.
+  # Erste veröffentlichende Spur: wartet auf `verify` und ALLE Builds, denn eine
+  # npm-Version lässt sich nicht überschreiben (#84, #85). Veröffentlicht mit
+  # Sigstore-Provenance (OIDC) in Abhängigkeitsreihenfolge. Schon publizierte
+  # Pakete werden übersprungen, ein erneuter Lauf setzt also fort.
   #
-  # Issue #175: vsix bleibt in `needs` (sonst Race — release liefe parallel,
-  # bevor das .vsix-Artefakt hochgeladen ist), aber sein Erfolg ist NICHT im
-  # `if`-Gate. `always()` lässt den Job auf alle needs WARTEN statt beim
-  # ersten Fehlschlag zu skippen; Pflicht-Spuren sind nur npm + binaries. Ein
-  # vsix-Fehlschlag erzeugt damit ein Release OHNE .vsix statt GAR KEIN
-  # Release — der Stage-Schritt sammelt vorhandene Artefakte tolerant ein.
+  # Der Dry-Run packt nur: `npm publish --dry-run` bricht ab npm 11 ab, wenn die
+  # Version schon veröffentlicht ist — zwischen zwei Releases also immer.
+  #
+  # Pre-Releases (Version mit Bindestrich) landen unter dem dist-tag `next`
+  # statt `latest` — sonst würde `npm install @findsl/cli` die Vorabversion
+  # ziehen (npm setzt sonst IMMER `latest`, auch bei `-rc.1`).
   # -------------------------------------------------------------------------
-  release:
-    needs: [prepare, npm, vsix, binaries, intellij]
-    # `intellij` bewusst NICHT im `if` — ein Plugin-Fehlschlag darf das Release
-    # (npm + Binaries) nicht kippen (tolerant, analog vsix). Die Plugin-Artefakte
-    # werden mitgenommen, falls vorhanden.
-    if: always() && needs.npm.result == 'success' && needs.binaries.result == 'success'
+  npm:
+    needs: [prepare, verify, vsix, binaries, intellij]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      PACKAGES: core cli lsp web editor editor-react
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (langium:generate + tsc + assets + Browser-Bundle + Editor)
+        run: |
+          npm run langium:generate
+          npm run build
+          npm run build:editors
+
+      - name: Pack all packages (ohne Veröffentlichung)
+        run: |
+          set -euo pipefail
+          for pkg in $PACKAGES; do
+            npm pack --dry-run -w "@findsl/$pkg"
+          done
+
+      - name: Publish all packages
+        if: needs.prepare.outputs.dry_run == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG=latest
+          if [ "$PRERELEASE" = "true" ]; then TAG=next; fi
+          for pkg in $PACKAGES; do
+            if npm view "@findsl/$pkg@$VERSION" version >/dev/null 2>&1; then
+              echo "::notice::@findsl/$pkg@$VERSION bereits publiziert — überspringe."
+            else
+              npm publish -w "@findsl/$pkg" --provenance --access public --tag "$TAG"
+            fi
+          done
+
+  # -------------------------------------------------------------------------
+  # `release` — GitHub Release mit allen Artefakten
+  #
+  # Sammelt vsix, Plugin und alle Binaries, generiert eine aggregierte
+  # SHA256SUMS-Datei (GPG-signiert) und legt das GitHub Release an. Bei Dry-Run
+  # wird nur eine Zusammenfassung geloggt — kein Release erzeugt.
+  #
+  # Alle Spuren sind Pflicht: ein Release ohne .vsix oder ohne Plugin entsteht
+  # nicht mehr (#85; ersetzt die Toleranz aus #175, die nötig war, solange npm
+  # vor den übrigen Builds veröffentlichte).
+  # -------------------------------------------------------------------------
+  release:
+    needs: [prepare, npm, vsix, binaries, intellij]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -704,11 +546,9 @@ jobs:
           # Rohe Plattform-Binaries für den IntelliJ-Lazy-Download (#244, ADR
           # apps/intellij/docs/binary-distribution.md): findsl-lsp-<os>-<arch> +
           # findsl-<os>-<arch> (kein Archiv). Liegen unter artifacts/raw-binary-*/.
-          find artifacts/raw-binary-* -type f -exec cp {} release/ \; 2>/dev/null || true
+          find artifacts/raw-binary-* -type f -exec cp {} release/ \;
           # Checksums-Manifest mit ins Release (Transparenz + manuelle Verifikation).
-          if [ -f artifacts/intellij-plugin/checksums.json ]; then
-            cp artifacts/intellij-plugin/checksums.json "release/findsl-binaries-checksums-v${VERSION}.json"
-          fi
+          cp artifacts/intellij-plugin/checksums.json "release/findsl-binaries-checksums-v${VERSION}.json"
           # Agent Skills (skills/findsl-author …) als eigenes Release-Asset
           # mitliefern — Endnutzer installieren es in ihren Agenten (Claude
           # Code / OpenCode / Codex). Landet via *.zip-Glob in SHA256SUMS.
@@ -751,18 +591,127 @@ jobs:
           ls -la release/
 
   # -------------------------------------------------------------------------
+  # `publish-vscode` — VS Code Marketplace + Open VSX
+  #
+  # Läuft nach dem GitHub-Release mit dem dort angehängten `.vsix`. Marketplace
+  # signiert intern (PAT-Auth genügt). Pre-Releases entfallen: beide Marktplätze
+  # akzeptieren NUR `major.minor.patch`. Tester laden das `.vsix` vom Release.
+  # -------------------------------------------------------------------------
+  publish-vscode:
+    needs: [prepare, release]
+    if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download .vsix
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+
+      - name: Publish to VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          set -euo pipefail
+          # Graceful skip wenn das Secret fehlt — analog website-dispatch. Sonst
+          # bräche ein leeres VSCE_PAT den Job hart ab (TF400813) und der
+          # Open-VSX-Schritt DANACH käme nie dran. Das .vsix hängt ohnehin am
+          # GitHub-Release; der Marketplace-Publish ist nachrangig nachholbar.
+          # (secrets.* ist in step-`if` nicht zuverlässig → Prüfung hier.)
+          if [ -z "${VSCE_PAT:-}" ]; then
+            echo "::warning::VSCE_PAT nicht gesetzt — VS-Code-Marketplace-Publish uebersprungen. .vsix haengt am GitHub-Release, Open VSX wird separat publiziert."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --no-dependencies --packagePath "findsl-${VERSION}.vsix"
+
+      - name: Publish to Open VSX
+        if: '!cancelled()'   # unabhängig vom Marketplace-Schritt
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          set -euo pipefail
+          # Graceful skip wenn das Secret fehlt (unabhängig vom Marketplace-Schritt).
+          if [ -z "${OVSX_PAT:-}" ]; then
+            echo "::warning::OVSX_PAT nicht gesetzt — Open-VSX-Publish uebersprungen. Das .vsix haengt am GitHub-Release."
+            exit 0
+          fi
+          npx --yes ovsx publish "findsl-${VERSION}.vsix" -p "$OVSX_PAT"
+
+  # -------------------------------------------------------------------------
+  # `publish-intellij` — JetBrains Marketplace, #244
+  #
+  # Läuft nach dem GitHub-Release, weil das Plugin seine Binaries von dort lädt.
+  # Baut das Plugin mit demselben Checksums-Manifest wie `intellij`.
+  # -------------------------------------------------------------------------
+  publish-intellij:
+    needs: [prepare, release]
+    if: needs.prepare.outputs.dry_run == 'false' && needs.prepare.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download plugin artifact (Checksums-Manifest)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: intellij-plugin
+          path: intellij-plugin
+
+      - name: Restore checksums manifest
+        run: |
+          set -euo pipefail
+          mkdir -p apps/intellij/src/main/resources/binaries
+          cp intellij-plugin/checksums.json apps/intellij/src/main/resources/binaries/
+
+      - name: Publish plugin (nur mit Marketplace-Token)
+        working-directory: apps/intellij
+        env:
+          JETBRAINS_PUBLISH_TOKEN: ${{ secrets.JETBRAINS_PUBLISH_TOKEN }}
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${JETBRAINS_PUBLISH_TOKEN:-}" ]; then
+            echo "::warning::JETBRAINS_PUBLISH_TOKEN nicht gesetzt — publishPlugin übersprungen (Marketplace-Account/-Token nötig)."
+            exit 0
+          fi
+          # Nicht-blockierend: Die ERSTE Marketplace-Veröffentlichung MUSS laut
+          # JetBrains manuell erfolgen (plugins.jetbrains.com → „Add new plugin",
+          # Plugin-.zip aus dem GH-Release bzw. dem `intellij-plugin`-Artefakt) —
+          # `publishPlugin` (API/Token) greift erst ab der zweiten Version. Ein
+          # Fehlschlag (erste Version noch nicht manuell hochgeladen, Review
+          # ausstehend, transienter Marketplace-Fehler) darf das Release NICHT
+          # kippen — das Plugin-.zip hängt ohnehin am GH-Release.
+          if ! ./gradlew publishPlugin --no-daemon --console=plain --stacktrace; then
+            echo "::warning::publishPlugin fehlgeschlagen — nicht blockierend. Erste Veröffentlichung manuell nötig (plugins.jetbrains.com), danach greift es automatisch. Sonst Token/Review prüfen."
+          fi
+
+  # -------------------------------------------------------------------------
   # `website-dispatch` — SPEC-Sync-Signal an findsl/website (Issue #125 + #175)
   #
-  # Eigenständiger Job mit `needs: [prepare]` — der Dispatch braucht NUR Tag +
-  # Version. findsl/website holt `SPEC.md` selbst am Git-Tag (existiert bereits
-  # beim Push = Trigger), byte-genau/versionsgestempelt. Daher KEINE Kopplung
-  # an npm/vsix/binaries/release: ein VSIX- oder Binary-Fehlschlag darf den
-  # SPEC-Sync NICHT verhindern (war die schwerwiegendere Folge in Issue #175,
-  # als der Dispatch noch im release-Job hing und mit dem vsix-Fehler entfiel).
+  # Eigenständiger Job nach `release`: findsl/website holt `SPEC.md` selbst am
+  # Git-Tag, byte-genau/versionsgestempelt. Da jeder Build-Fehler das Release
+  # jetzt vor der ersten Veröffentlichung stoppt, darf auch die Website erst
+  # von einer Version erfahren, die es wirklich gibt. Die Marktplatz-Spuren
+  # halten den Dispatch nicht auf.
   # Bei JEDEM Release inkl. pre-release/rc (kein prerelease-Gate).
   # -------------------------------------------------------------------------
   website-dispatch:
-    needs: prepare
+    needs: [prepare, release]
     if: needs.prepare.outputs.dry_run == 'false'
     runs-on: ubuntu-latest
     env:

@@ -8,7 +8,7 @@ package org.findsl.intellij
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.util.ui.StartupUiUtil
+import com.intellij.ui.JBColor
 import com.redhat.devtools.lsp4ij.LanguageServerFactory
 import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider
 import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider
@@ -56,7 +56,7 @@ class FinDslStreamConnectionProvider(project: Project) : OSProcessStreamConnecti
      * `initialize` als `initializationOptions.findsl.theme` übertragen.
      */
     override fun getInitializationOptions(rootUri: VirtualFile?): Any {
-        val dark = runCatching { StartupUiUtil.isDarkTheme }.getOrDefault(false)
+        val dark = runCatching { !JBColor.isBright() }.getOrDefault(false)
         return mapOf("findsl" to mapOf("theme" to if (dark) "dark" else "light"))
     }
 

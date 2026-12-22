@@ -61,6 +61,10 @@ der Installation aus einer Datei wird LSP4IJ nicht automatisch mitinstalliert.
 4. Eine `.findsl`-Datei öffnen. Beim ersten Mal lädt das Plugin den
    Sprachserver vom passenden GitHub-Release und prüft ihn per SHA-256.
 
+**Umstieg von 1.2.0:** Das Plugin hat eine neue ID. Entferne vorher das alte
+Plugin „FinDSL" unter **Einstellungen → Plugins → Installiert**, sonst sind
+beide aktiv.
+
 Ohne Zugriff auf GitHub trägst du unter **Einstellungen → FinDSL** die Pfade
 zu Sprachserver und CLI ein. Für Linux auf ARM64 gibt es keine fertigen
 Binaries. Dort müssen beide selbst gebaut und ebenso eingetragen werden.

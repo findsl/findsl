@@ -10,7 +10,7 @@
 ## Das Prinzip in einem Satz
 
 **Ein Git-Tag `vX.Y.Z` ist der einzige Auslöser.** Pushst du den Tag,
-baut und veröffentlicht GitHub Actions automatisch alle fünf Artefakte in
+baut und veröffentlicht GitHub Actions automatisch alle Artefakte in
 genau dieser Version (Lockstep). Du tippst keine Publish-Befehle von Hand.
 
 ```
@@ -47,7 +47,7 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 - [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Automation-Token erstellt
 - [ ] **VS-Marketplace-Publisher `devtank42`** angelegt (über Azure DevOps)
 - [ ] **Open-VSX-Account** registriert
-- [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl.intellij`
+- [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl`
       einmalig MANUELL erstveröffentlicht** — laut JetBrains Pflicht, kein Token/
       keine Automation kann das ersetzen (https://plugins.jetbrains.com/author/me
       → „Add new plugin", das Plugin-`.zip` aus dem GitHub-Release hochladen).
@@ -68,16 +68,16 @@ Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
       `JETBRAINS_PRIVATE_KEY_PASSWORD` — Plugin-Signierung (#245)
 
 > Woher jedes Token kommt, steht in [../RELEASING.md](../RELEASING.md)
-> (Abschnitt „Vorbereitung — einmalig pro Konto/Secret"). Fehlt ein Secret,
-> scheitert nur die betroffene Spur — die anderen laufen trotzdem.
-> `VSCE_PAT`/`OVSX_PAT` sind dabei **nicht blockierend**: fehlt eins, wird der
-> jeweilige Marktplatz mit Warnung übersprungen (der `vsix`-Job bleibt grün,
+> (Abschnitt „Vorbereitung — einmalig pro Konto/Secret"). Ohne
+> `NPM_TOKEN` oder GPG-Schlüssel scheitert das Release.
+> `VSCE_PAT`/`OVSX_PAT` sind dagegen **nicht blockierend**: fehlt eins, wird der
+> jeweilige Marktplatz mit Warnung übersprungen (`publish-vscode` bleibt grün,
 > das `.vsix` hängt am GitHub-Release). So lässt sich z. B. nur Open VSX
 > bedienen, solange der VS-Marketplace-Publisher (Azure DevOps) noch fehlt.
 >
-> **IntelliJ (`intellij`-Job, #244) genauso nicht blockierend:** Ohne
+> **Die JetBrains-Secrets (#244) sind genauso nicht blockierend:** Ohne
 > `JETBRAINS_CERTIFICATE_CHAIN` wird `signPlugin` übersprungen, ohne
-> `JETBRAINS_PUBLISH_TOKEN` `publishPlugin` — der Job bleibt grün, das
+> `JETBRAINS_PUBLISH_TOKEN` `publishPlugin` — die Jobs bleiben grün, das
 > Plugin-`.zip` + die nativen Binaries (`findsl-lsp-<os>-<arch>`,
 > `findsl-<os>-<arch>`) + das `checksums.json` hängen am GitHub-Release. Die
 > Lazy-Download-Strategie dahinter: [../apps/intellij/docs/binary-distribution.md](../apps/intellij/docs/binary-distribution.md).
@@ -185,12 +185,15 @@ Diese Job-Spuren müssen grün werden:
 
 | Spur | Was sie tut |
 |---|---|
-| `prepare` | prüft Tag-Version == `VERSION`-Datei |
-| `npm` | veröffentlicht `@findsl/core`, `@findsl/cli`, `@findsl/lsp` (mit Sigstore-Provenance) |
-| `vsix` | baut + veröffentlicht die VS-Code-Extension (Marketplace + Open VSX) |
-| `binaries` | baut native Binaries (CLI **+** LSP) für macOS (x64/arm64), Linux (x64), Windows (x64) |
-| `intellij` | erzeugt das `checksums.json` aus den Binaries, baut das IntelliJ-Plugin (`buildPlugin`), gated `signPlugin`/`publishPlugin` (#244) |
+| `prepare` | prüft Tag-Version == `VERSION`-Datei und dass der Commit auf `main` liegt |
+| `verify` | Lint, Build, Vitest, Java-Gate und IntelliJ-Plugin, wie die CI auf `main` |
+| `vsix` | baut die VS-Code-Extension |
+| `binaries` | baut native Binaries (CLI **+** LSP) für macOS (x64/arm64), Linux (x64), Windows (x64) und prüft Architektur und Start |
+| `intellij` | erzeugt das `checksums.json` aus den Binaries, baut das IntelliJ-Plugin (`buildPlugin`), gated `signPlugin` (#244) |
+| `npm` | veröffentlicht die sechs `@findsl/*`-Pakete (mit Sigstore-Provenance), erst wenn alles davor grün ist |
 | `release` | sammelt alles, erzeugt das GitHub Release + signierte `SHA256SUMS` |
+| `publish-vscode` | veröffentlicht das `.vsix` (Marketplace + Open VSX) |
+| `publish-intellij` | veröffentlicht das Plugin im JetBrains Marketplace |
 
 ### Schritt 6 — Ergebnis prüfen
 
@@ -213,23 +216,24 @@ Diese Job-Spuren müssen grün werden:
             git push origin v0.1.1
                       │
                       ▼
-              ┌───────────────┐
-              │   prepare     │   Tag-Version == VERSION-Datei?
-              └───────┬───────┘
+                   prepare            Version und main prüfen
+                      │
           ┌───────────┼───────────┐
           ▼           ▼           ▼
-      ┌───────┐   ┌───────┐   ┌──────────┐
-      │  npm  │   │ vsix  │   │ binaries │   (parallel)
-      └───┬───┘   └───┬───┘   └────┬─────┘
+       verify        vsix      binaries
           │           │           ▼
-          │           │      ┌──────────┐
-          │           │      │ intellij │   checksums.json + buildPlugin
-          │           │      └────┬─────┘   (gated sign/publish)
+          │           │        intellij
           └───────────┼───────────┘
+                      │               ab hier wird veröffentlicht
                       ▼
-              ┌───────────────┐
-              │   release     │   GitHub Release + SHA256SUMS (GPG)
-              └───────────────┘
+                     npm
+                      ▼
+                   release            GitHub Release + SHA256SUMS (GPG)
+                      │
+          ┌───────────┼───────────┐
+          ▼           ▼           ▼
+   publish-vscode     │    website-dispatch
+               publish-intellij
 ```
 
 Die **Java-Runtime ist hier bewusst keine eigene Spur** — sie wird nicht
@@ -241,23 +245,28 @@ als Maven-Artefakt veröffentlicht, sondern liegt im CLI und wird bei
 
 ## Wenn etwas schiefgeht
 
-Das Lockstep-Modell kennt **kein** „einzelne Spur nachfahren". Scheitert
-z. B. `vsix`, obwohl `npm` schon veröffentlicht hat, dann:
+**Vor der Spur `npm`** (Prüfung oder Build rot) ist nichts veröffentlicht:
 
-1. Ursache fixen (auf `main`).
-2. Den fehlgeschlagenen Tag + sein (Teil-)Release aufräumen:
+1. Ursache auf `main` beheben.
+2. Tag löschen und auf dem neuen Commit mit derselben Version erneut setzen:
    ```bash
-   git push origin :v0.1.1          # Remote-Tag löschen
-   git tag -d v0.1.1                # lokalen Tag löschen
-   # GitHub-Release (falls erstellt) im Web-UI löschen
+   git push origin :v0.1.1 && git tag -d v0.1.1
+   git switch main && git pull
+   git tag v0.1.1 && git push origin v0.1.1
    ```
-3. Eine **neue Patch-Version** schneiden (z. B. `0.1.2`) — nicht denselben
-   Tag wiederverwenden. Bereits auf npm veröffentlichte Versionen lassen
-   sich ohnehin nicht überschreiben.
 
-> Genau deshalb empfiehlt sich der **Dry-Run vor dem ersten echten
-> Release** (oben) — er fängt Pipeline-Fehler ab, bevor irgendetwas
-> Öffentliches passiert.
+Meldet der macOS-ARM-Job „not acquired by Runner", fehlte GitHub nur ein freier
+Runner. Dann genügt „Re-run failed jobs", der Tag bleibt.
+
+**Ab der Spur `npm`** kann ein Teil schon veröffentlicht sein:
+
+- Lag es an Token, Konto oder Netz: Ursache beheben und im Lauf „Re-run failed
+  jobs" wählen. Schon veröffentlichte npm-Pakete werden übersprungen.
+- Ist eine Codeänderung nötig: eine **neue Patch-Version** schneiden (z. B.
+  `0.1.2`). Auf npm veröffentlichte Versionen lassen sich nicht überschreiben.
+
+> Ein **Dry-Run** (oben) durchläuft denselben Prüf- und Build-Weg und fängt
+> Fehler ab, bevor du den Tag setzt.
 
 ---
 

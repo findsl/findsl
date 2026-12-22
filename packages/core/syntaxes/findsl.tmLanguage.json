@@ -13,7 +13,7 @@
     },
     {
       "name": "keyword.control.findsl",
-      "match": "\\b(abbruch|als|aufzählung|aus|ausgabe|bis|datensatz|erwartet|falls|falsch|fn|für|ist|jede|jeden|konst|nicht|nichts|oder|prüfe|schritt|sonst|testfall|und|unter|var|verwende|wahr|wenn|wähle)\\b"
+      "match": "\\b(aufzählung|datensatz|erwartet|testfall|verwende|abbruch|ausgabe|schritt|falsch|nichts|falls|jeden|konst|nicht|prüfe|sonst|unter|wähle|jede|oder|wahr|wenn|als|aus|bis|für|ist|und|var|fn)\\b"
     },
     {
       "name": "string.quoted.triple.findsl",

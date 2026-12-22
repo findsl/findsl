@@ -70,16 +70,16 @@
       "allowedVersions": "<1.86.0"
     },
     {
-      "description": "Langium 4.3 verwendet vscode-languageserver 10. Der VS-Code-Client bleibt bis zur Anpassung der Extension auf Version 9.",
+      "description": "Langium 4.5 verwendet vscode-languageserver 11. Der VS-Code-Client bleibt bis zur Anpassung der Extension auf Version 9.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["vscode-languageclient"],
       "allowedVersions": "<10.0.0"
     },
     {
-      "description": "Server-Version auf die von Langium 4.3 unterstützte Reihe begrenzen.",
+      "description": "Server-Version auf die von Langium 4.5 unterstützte Reihe begrenzen.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["vscode-languageserver"],
-      "allowedVersions": "~10.0.1"
+      "allowedVersions": "~11.0.2"
     },
     {
       "description": "npm-Versionen exakt pinnen (keine ^/~-Ranges) für dependencies/devDependencies. FinDSL setzt auf exakt reproduzierbare Build-Roundtrips (langium:generate→build→bundle→test, 778 Tests, Bundle-Smoke); Pinning macht package-lock.json ehrlich und jeden Patch zu einem expliziten Renovate-PR mit Changelog statt stillem Lockfile-Drift. Peer-/Bundled-Deps behalten ihre Ranges.",

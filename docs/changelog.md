@@ -2,6 +2,11 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · Doku zu 1.3.1** — `docs/install.md` nennt für die Editor-Plugins
+nur noch den Download vom GitHub-Release, warnt vor den npm-Paketen von 1.3.0 und
+beschreibt den Umstieg von 1.2.0. `RELEASING.md` und `docs/release-ablauf.md`
+halten fest, dass es keine Veröffentlichung in den Marketplaces gibt (#101).
+
 **2026-12-22 · 1.3.1: npm-CLI wieder lauffähig** — In 1.3.0 brachen
 `@findsl/cli` und `@findsl/core` nach `npm install` mit „Maximum call stack size
 exceeded“ ab. `core` verlangte `chevrotain` 13.6, Langium 13.2, beide landeten

@@ -45,47 +45,33 @@ GitHub-Repo-Secrets hinterlegt sein. Danach nie wieder.
 
 - [ ] **GPG-Key** erzeugt + auf `keys.openpgp.org` publiziert
 - [ ] **npm-Org `findsl`** angelegt, 2FA aktiv, Trusted Publisher je Paket eingetragen (siehe [RELEASING.md](../RELEASING.md))
-- [ ] **VS-Marketplace-Publisher `devtank42`** angelegt (über Azure DevOps)
-- [ ] **Open-VSX-Account** registriert
-- [ ] **JetBrains-Marketplace-Vendor** angelegt **und Plugin `org.findsl`
-      einmalig MANUELL erstveröffentlicht** — laut JetBrains Pflicht, kein Token/
-      keine Automation kann das ersetzen (https://plugins.jetbrains.com/author/me
-      → „Add new plugin", das Plugin-`.zip` aus dem GitHub-Release hochladen).
-      Erst **ab der zweiten** Version greift `publishPlugin` automatisch (#244).
+- [ ] **Open-VSX-Account** registriert (optional)
 - [ ] **JetBrains-Plugin-Signing-Zertifikat** erzeugt (#245)
 
 ### Checkliste Secrets
 
 Unter `Settings → Secrets and variables → Actions` im Repo `findsl/findsl`:
 
-- [ ] `VSCE_PAT`
-- [ ] `OVSX_PAT`
+- [ ] `OVSX_PAT` (optional)
 - [ ] `GPG_PRIVATE_KEY`
 - [ ] `GPG_PASSPHRASE`
-- [ ] `JETBRAINS_PUBLISH_TOKEN` — Marketplace-Upload des IntelliJ-Plugins (#244)
 - [ ] `JETBRAINS_CERTIFICATE_CHAIN` / `JETBRAINS_PRIVATE_KEY` /
       `JETBRAINS_PRIVATE_KEY_PASSWORD` — Plugin-Signierung (#245)
 
 > Woher jedes Token kommt, steht in [../RELEASING.md](../RELEASING.md)
 > (Abschnitt „Vorbereitung — einmalig pro Konto/Secret"). Ohne
 > GPG-Schlüssel scheitert das Release.
-> `VSCE_PAT`/`OVSX_PAT` sind dagegen **nicht blockierend**: fehlt eins, wird der
-> jeweilige Marktplatz mit Warnung übersprungen (`publish-vscode` bleibt grün,
-> das `.vsix` hängt am GitHub-Release). So lässt sich z. B. nur Open VSX
-> bedienen, solange der VS-Marketplace-Publisher (Azure DevOps) noch fehlt.
+> `OVSX_PAT` ist dagegen **nicht blockierend**: Fehlt es, wird Open VSX mit
+> Warnung übersprungen, und das `.vsix` hängt trotzdem am GitHub-Release.
 >
-> **Die JetBrains-Secrets (#244) sind genauso nicht blockierend:** Ohne
-> `JETBRAINS_CERTIFICATE_CHAIN` wird `signPlugin` übersprungen, ohne
-> `JETBRAINS_PUBLISH_TOKEN` `publishPlugin` — die Jobs bleiben grün, das
-> Plugin-`.zip` + die nativen Binaries (`findsl-lsp-<os>-<arch>`,
-> `findsl-<os>-<arch>`) + das `checksums.json` hängen am GitHub-Release. Die
-> Lazy-Download-Strategie dahinter: [../apps/intellij/docs/binary-distribution.md](../apps/intellij/docs/binary-distribution.md).
+> **Keine Marketplaces:** Die Editor-Plugins gibt es nur als Download am
+> GitHub-Release. `VSCE_PAT` und `JETBRAINS_PUBLISH_TOKEN` deshalb nicht anlegen.
+> Die Jobs `publish-vscode` und `publish-intellij` überspringen die Uploads dann
+> mit einer Warnung und bleiben grün.
 >
-> **Erstveröffentlichung manuell:** `publishPlugin` schlägt beim allerersten
-> Release zwangsläufig fehl (JetBrains verlangt den ersten Upload manuell, s. o.)
-> — das ist **bewusst nicht-blockierend** (nur `::warning::`). Lade das
-> Plugin-`.zip` aus dem GitHub-Release einmalig über die Marketplace-Web-Oberfläche
-> hoch; ab dann veröffentlicht `publishPlugin` jede Folgeversion automatisch.
+> Ohne `JETBRAINS_CERTIFICATE_CHAIN` wird `signPlugin` übersprungen (#245). Wie
+> das Plugin den Sprachserver nachlädt, steht in
+> [../apps/intellij/docs/binary-distribution.md](../apps/intellij/docs/binary-distribution.md).
 
 ### Optional: Freigabe vor der Veröffentlichung
 
@@ -136,7 +122,7 @@ Ein Tag mit Bindestrich (z. B. `v1.0.0-rc.1`) wird automatisch erkannt und
 | Spur | Verhalten bei Pre-Release |
 |---|---|
 | `npm` | Veröffentlicht unter dist-tag **`next`** statt `latest`. `npm install @findsl/cli` zieht weiter die stabile Version; Tester nutzen `npm install @findsl/cli@next`. |
-| `vsix` | **Marketplace + Open VSX werden übersprungen** (akzeptieren nur `major.minor.patch`). Das `.vsix` hängt aber am GitHub-Release → manuell installierbar. |
+| `vsix` | **Open VSX wird übersprungen** (akzeptiert nur `major.minor.patch`). Das `.vsix` hängt aber am GitHub-Release → manuell installierbar. |
 | `binaries` | Unverändert — Binaries entstehen normal. |
 | `release` | GitHub-Release wird als **„prerelease"** markiert (nicht „latest"). |
 
@@ -197,15 +183,15 @@ Diese Job-Spuren müssen grün werden:
 | `intellij` | erzeugt das `checksums.json` aus den Binaries, baut das IntelliJ-Plugin (`buildPlugin`), gated `signPlugin` (#244) |
 | `npm` | veröffentlicht die sechs `@findsl/*`-Pakete (mit Sigstore-Provenance), erst wenn alles davor grün ist |
 | `release` | sammelt alles, erzeugt das GitHub Release + signierte `SHA256SUMS` |
-| `publish-vscode` | veröffentlicht das `.vsix` (Marketplace + Open VSX) |
-| `publish-intellij` | veröffentlicht das Plugin im JetBrains Marketplace |
+| `publish-vscode` | lädt das `.vsix` zu Open VSX hoch, wenn `OVSX_PAT` gesetzt ist; der VS Code Marketplace wird übersprungen |
+| `publish-intellij` | wird ohne Token übersprungen; das Plugin hängt am GitHub-Release |
 
 ### Schritt 6 — Ergebnis prüfen
 
 - **GitHub Releases** — Tag `v0.1.1` mit allen Binaries + `SHA256SUMS` da?
 - **npm** — `npm view @findsl/cli version` zeigt `0.1.1`?
   (Pre-Release: `npm view @findsl/cli@next version`)
-- **VS Marketplace / Open VSX** — neue Version sichtbar?
+- **Open VSX**, falls genutzt — neue Version sichtbar?
   (bei Pre-Releases bewusst übersprungen — siehe Schritt 1)
 - **Java-Generat** — Stichprobe, dass der Output autonom kompiliert:
   ```bash

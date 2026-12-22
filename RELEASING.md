@@ -18,9 +18,15 @@
 | `@findsl/web` | npm | `npm install @findsl/web` (Browser-Bundle: LSP-Worker + check/generate) |
 | `@findsl/editor` | npm | `npm install @findsl/editor` (einbettbarer Monaco-Editor) |
 | `@findsl/editor-react` | npm | `npm install @findsl/editor-react` (React-Komponente um `@findsl/editor`) |
-| VS Code Extension | VS Marketplace + Open VSX | Publisher `devtank42`, Extension `findsl` |
-| IntelliJ-Plugin | GitHub Releases + JetBrains Marketplace | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl` |
+| VS Code Extension | GitHub Releases | `findsl-<v>.vsix`, Kennung `devtank42.findsl` |
+| IntelliJ-Plugin | GitHub Releases | `findsl-intellij-<v>.zip`, Plugin-ID `org.findsl` |
 | Native Binaries | GitHub Releases | `findsl-<v>-{darwin,linux,windows}-{x64,arm64}.{tar.gz,zip}` |
+
+> **Keine Marketplaces:** Die Editor-Plugins werden weder im VS Code Marketplace
+> noch im JetBrains Marketplace veröffentlicht, sondern nur als Download am
+> GitHub-Release angeboten. `release.yml` kann beides noch, überspringt es aber
+> ohne die Secrets `VSCE_PAT` und `JETBRAINS_PUBLISH_TOKEN`. Beide nicht
+> anlegen. Mit `OVSX_PAT` lädt der Workflow das `.vsix` außerdem zu Open VSX hoch.
 
 > **Hinweis Java-Runtime:** Die Java-Runtime ist **kein** separates Maven-
 > Central-Artefakt mehr. Das CLI bündelt die Runtime-Quellen intern und
@@ -36,11 +42,9 @@ Die folgenden GitHub-Repo-Secrets müssen unter
 
 | Secret | Quelle |
 |---|---|
-| `VSCE_PAT` | Azure DevOps → User Settings → PAT, Scope `Marketplace (Manage)` |
-| `OVSX_PAT` | `open-vsx.org/user-settings/tokens` |
+| `OVSX_PAT` | `open-vsx.org/user-settings/tokens` (optional) |
 | `GPG_PRIVATE_KEY` | `gpg --armor --export-secret-keys <key-id>` (vollständiger ASCII-Block) |
 | `GPG_PASSPHRASE` | Passphrase des GPG-Keys |
-| `JETBRAINS_PUBLISH_TOKEN` | JetBrains Marketplace → Vendor-Profil → Token (optional) |
 | `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`, `JETBRAINS_PRIVATE_KEY_PASSWORD` | Zertifikat für die Plugin-Signierung (optional) |
 
 ### npm: Trusted Publishing statt Token
@@ -79,9 +83,7 @@ Umgebung nicht.
    gpg --send-keys --keyserver keys.openpgp.org <key-id>
    ```
 2. **npm-Org `findsl`** anlegen, 2FA aktivieren, Automation-Token erstellen.
-3. **VS Marketplace Publisher `devtank42`** unter `marketplace.visualstudio.com/manage`
-   anlegen (braucht Azure-DevOps-Account).
-4. **Open VSX Account** auf `open-vsx.org` registrieren (GitHub-OAuth).
+3. **Open VSX Account** auf `open-vsx.org` registrieren (GitHub-OAuth, optional).
 
 ## Routine — Release veröffentlichen
 
@@ -106,8 +108,8 @@ direkt — keine zweite Quelle.
 `prepare`-Job automatisch erkannt und abweichend verteilt:
 
 - **npm:** dist-tag `next` statt `latest` (`npm install @findsl/cli@next`).
-- **vsix:** VS Marketplace + Open VSX werden **übersprungen** — beide
-  akzeptieren keine SemVer-Pre-Releases. Das `.vsix` hängt aber am
+- **vsix:** Open VSX wird **übersprungen**, weil es keine
+  SemVer-Pre-Releases akzeptiert. Das `.vsix` hängt aber am
   GitHub-Release und ist manuell installierbar.
 - **GitHub-Release:** als „prerelease" markiert (nicht „latest").
 - **Binaries:** unverändert.

@@ -8,7 +8,7 @@ import {
     renderMathHtml,
     ensureMathJax,
     texToSvg,
-} from '../../src/docgen/math.js';
+} from '../../src/language/math.js';
 
 function parse(src: string): MarkdownIt.Token[] {
     const md = new MarkdownIt({ html: false, linkify: true, typographer: false });

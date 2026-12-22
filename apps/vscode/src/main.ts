@@ -34,7 +34,7 @@ import {
 import {
     GENERATE_DOKU_COMMAND,
     type DokuResult,
-} from '@findsl/core/language/findsl-commands.js';
+} from '@findsl/core/server/findsl-commands.js';
 
 let client: LanguageClient;
 /** Auflöst, sobald der Language-Server bereit ist (nach `client.start()`). */

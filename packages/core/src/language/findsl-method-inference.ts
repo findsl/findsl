@@ -10,8 +10,6 @@
  */
 
 import type { AstNode } from 'langium';
-import { infer } from './findsl-inference.js';
-import { checkAgainstAnnotation } from './findsl-type-check.js';
 import {
     TDezimal,
     TGanzzahl,
@@ -26,7 +24,7 @@ import {
     type TypeContext,
     type TypeEnv,
     typeToString,
-} from './findsl-types.js';
+} from './type-model.js';
 import type { CallArg, Expr } from './generated/ast.js';
 
 /** Minimaler strukturaler Argument-Typ, den `listMethod` konsumiert.
@@ -60,31 +58,31 @@ export function listMethod(
         case 'kopf':  return { type: elem, consumedCall: false };
         case 'rest':  return { type: { kind: 'list', element: elem }, consumedCall: false };
         case 'bei': {
-            if (args[0]) checkAgainstAnnotation(args[0].value, TGanzzahl, env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, TGanzzahl, env, ctx, report);
             return { type: elem, consumedCall: had };
         }
         case 'enthält': {
-            if (args[0]) checkAgainstAnnotation(args[0].value, elem, env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, elem, env, ctx, report);
             return { type: TWahrheit, consumedCall: had };
         }
         case 'zuordnen': {
             const fT = args[0]
-                ? checkAgainstAnnotation(args[0].value, fn([elem], TUnknown), env, ctx, report)
+                ? ctx.check(args[0].value, fn([elem], TUnknown), env, ctx, report)
                 : TUnknown;
             const u = fT.kind === 'function' ? fT.result : TUnknown;
             return { type: { kind: 'list', element: u }, consumedCall: had };
         }
         case 'filtern': {
-            if (args[0]) checkAgainstAnnotation(args[0].value, fn([elem], TWahrheit), env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, fn([elem], TWahrheit), env, ctx, report);
             return { type: { kind: 'list', element: elem }, consumedCall: had };
         }
         case 'zusammenfassen': {
-            const accT = args[0] ? infer(args[0].value, env, ctx, report) : TUnknown;
-            if (args[1]) checkAgainstAnnotation(args[1].value, fn([accT, elem], accT), env, ctx, report);
+            const accT = args[0] ? ctx.infer(args[0].value, env, ctx, report) : TUnknown;
+            if (args[1]) ctx.check(args[1].value, fn([accT, elem], accT), env, ctx, report);
             return { type: accT, consumedCall: had };
         }
         case 'zähle': {
-            if (args[0]) checkAgainstAnnotation(args[0].value, fn([elem], TWahrheit), env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, fn([elem], TWahrheit), env, ctx, report);
             return { type: TGanzzahl, consumedCall: had };
         }
         case 'summe':
@@ -195,10 +193,10 @@ export function textMethod(
         case 'beginntMit':
         case 'endetMit':
         case 'enthält':
-            if (args[0]) checkAgainstAnnotation(args[0].value, TText, env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, TText, env, ctx, report);
             return { type: TWahrheit, consumedCall: had };
         case 'geteiltAn':
-            if (args[0]) checkAgainstAnnotation(args[0].value, TText, env, ctx, report);
+            if (args[0]) ctx.check(args[0].value, TText, env, ctx, report);
             return { type: { kind: 'list', element: TText }, consumedCall: had };
         default:
             return undefined;
@@ -240,6 +238,6 @@ export function scalarArgMethod(
         return { type: TUnknown, consumedCall: had };
     }
     const arg = callOp?.args[0];
-    if (arg) checkAgainstAnnotation(arg.value, recv, env, ctx, report);
+    if (arg) ctx.check(arg.value, recv, env, ctx, report);
     return { type: recv, consumedCall: had };
 }

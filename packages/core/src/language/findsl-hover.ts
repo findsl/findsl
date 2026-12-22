@@ -82,7 +82,7 @@ import {
     type Type,
     type TypeContext,
 } from './findsl-types.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 // ---------------------------------------------------------------------------
 // Builtins ohne Source-Doc-Kommentar — synthetische Hover-Beschreibungen

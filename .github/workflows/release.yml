@@ -216,6 +216,11 @@ jobs:
             unzip -l "findsl-${VERSION}.vsix" "extension/$f"
           done
 
+      - name: Test .vsix in VS Code (#100)
+        env:
+          FINDSL_VSIX: findsl-${{ needs.prepare.outputs.version }}.vsix
+        run: xvfb-run -a npm run test:e2e -- apps/vscode
+
       - name: Upload .vsix as workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -284,6 +289,11 @@ jobs:
       - name: Check binaries (Architektur + Start, #81)
         shell: bash
         run: node scripts/check-binary.mjs "$TARGET" "$VERSION"
+
+      # Dieselben Tests wie in der CI, hier auch gegen das native Binary (dort
+      # übersprungen). Sie bauen nur die Bundles neu, nicht das Binary.
+      - name: Test LSP binary (#100)
+        run: npx vitest run packages/core/test/lsp-stdio-smoke.test.ts packages/core/test/lsp-pruefe-lauf.test.ts
 
       # LICENSE, LICENSE-COMMERCIAL.md, NOTICE und die Lizenzen der Fremdpakete
       # samt Node.js; bricht ab, wenn etwas fehlt (#94).

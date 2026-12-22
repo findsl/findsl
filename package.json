@@ -22,8 +22,10 @@
     "bundle": "node esbuild.mjs",
     "bundle:watch": "node esbuild.mjs --watch",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
+    "check:cycles": "node scripts/check-cycles.mjs",
     "lint:fix": "eslint . --fix",
     "codegen:difftest": "node scripts/codegen-difftest.mjs",
     "dist": "npm run build && npm run bundle",
@@ -31,7 +33,7 @@
     "binary:lsp": "npm run bundle && node scripts/build-binary.mjs lsp",
     "binary:cli": "npm run bundle && node scripts/build-binary.mjs cli",
     "build:editors": "npm run -w @findsl/web build:web && npm run -w @findsl/editor build:editor && npm run -w @findsl/editor-react build:editor-react",
-    "check": "npm run langium:generate && npm run build && npm run build:editors && npm run lint && npm run bundle && npm test",
+    "check": "npm run langium:generate && npm run build && npm run build:editors && npm run lint && npm run check:cycles && npm run bundle && npm test",
     "all": "npm run check && node scripts/build-binary.mjs all",
     "version:sync": "node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check"
@@ -58,6 +60,7 @@
     "@types/node": "26.6.12",
     "@types/pdfmake": "0.3.6",
     "@vitest/coverage-v8": "5.1.2",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
@@ -65,10 +68,12 @@
     "globals": "17.15.1",
     "mermaid": "13.0.0",
     "ovsx": "1.5.0",
+    "playwright": "1.66.1",
     "postject": "1.0.0-alpha.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "typescript7": "npm:typescript@7.1.2",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   }
 }

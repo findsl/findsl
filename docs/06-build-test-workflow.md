@@ -30,8 +30,14 @@ npm run build
 # Volle Test-Suite (vitest, inkl. Bundle-Smoke)
 npm run build:editors               # Web → Editor → React
 npm run lint
+npm run check:cycles                # keine zyklischen Importe, Schichtregel
 npm run bundle
 npm test
+npm run test:coverage               # wie in der CI; Schwellen: vitest.config.ts
+
+# Erweiterung in echtem VS Code, Web-Editor in Chromium. Braucht die Builds oben
+# und einmalig `npx playwright install chromium`. Linux ohne Bildschirm: `xvfb-run -a` davor.
+npm run test:e2e
 
 # CLI ausprobieren — parse/test/docgen nehmen JE BELIEBIG VIELE Ziele:
 #   Datei | Verzeichnis (rekursiv) | Glob-Muster (shell- ODER in-process

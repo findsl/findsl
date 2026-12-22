@@ -29,7 +29,7 @@ import {
 } from './mermaid.js';
 import type { PapModul, NodeKind, FlowGraph } from './model.js';
 import { MERMAID_JS, MERMAID_VERSION } from './mermaid-asset.generated.js';
-import { renderMathHtml } from '../docgen/math.js';
+import { renderMathHtml } from '../language/math.js';
 import { KATEX_CSS } from '../docgen/katex-assets.js';
 
 function htmlEscape(s: string): string {

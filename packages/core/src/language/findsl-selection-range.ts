@@ -37,7 +37,7 @@ import type {
     SelectionRange,
     SelectionRangeParams,
 } from 'vscode-languageserver';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices, SelectionRangeProvider } from './findsl-services.js';
 
 /**
  * Obergrenze für gleichzeitig angefragte Positionen. VS Code sendet
@@ -56,7 +56,7 @@ const MAX_SELECTION_POSITIONS = 256;
  */
 const MAX_CONTAINER_DEPTH = 1000;
 
-export class FindslSelectionRangeProvider {
+export class FindslSelectionRangeProvider implements SelectionRangeProvider {
 
     /** Eine `SelectionRange` je angefragter Position (LSP erlaubt mehrere). */
     getSelectionRanges(

@@ -42,6 +42,10 @@ export default defineConfig({
                 'packages/web/src/worker.ts',
                 'packages/web/src/shims/**',
             ],
+            // Gut ein Punkt unter dem Stand vom 22.12.2026 (85,3 / 75,9 / 91,5 /
+            // 89,5): meldet einen Rückgang, ohne an Kleinigkeiten zu scheitern.
+            // Steigt die Abdeckung dauerhaft, die Schwellen nachziehen (#100).
+            thresholds: { statements: 84, branches: 74.5, functions: 90, lines: 88 },
         },
     },
 });

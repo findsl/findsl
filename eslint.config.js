@@ -29,6 +29,7 @@ export default tseslint.config(
         ignores: [
             '**/out/**',
             '**/dist/**',
+            '**/coverage/**',
             '**/node_modules/**',
             '**/*.generated.ts',
             '**/generated/**',

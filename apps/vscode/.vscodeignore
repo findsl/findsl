@@ -1,0 +1,6 @@
+# Nur das Bundle gehört ins .vsix.
+test/**
+src/**
+out/tsc/**
+out/*.tsbuildinfo
+tsconfig.json

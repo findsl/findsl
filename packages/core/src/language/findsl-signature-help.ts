@@ -51,7 +51,7 @@ import { infer } from './findsl-inference.js';
 import { buildLocalScope, inferChainPrefix } from './findsl-local-scope.js';
 import { buildModuleHeader } from './findsl-scope.js';
 import { type Type } from './findsl-types.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 interface Sig {
     /** Vollständiges Signatur-Label (eine Zeile). */

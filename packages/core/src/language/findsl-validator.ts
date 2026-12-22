@@ -55,7 +55,7 @@ import {
     type Program,
     type TopDecl,
 } from './generated/ast.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 import type { LangiumDocuments } from 'langium';
 import * as fs from 'node:fs';
 import { typeCheckProgram } from './findsl-types.js';
@@ -576,7 +576,7 @@ function declKind(decl: TopDecl): string {
 
 export function registerValidationChecks(services: FindslServices): void {
     const registry = services.validation.ValidationRegistry;
-    const validator = services.validation.FindslValidator;
+    const validator = new FindslValidator(services);
     const checks: ValidationChecks<FindslAstType> = {
         KonstDecl:  [validator.checkKonstHatQuelle, validator.checkKonstNameUppercase],
         FunktionDecl:   validator.checkFunktionNameGross,

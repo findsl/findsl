@@ -144,6 +144,7 @@ export async function loadModuleGraph(
                     throw new InterpretError(
                         `Import "${rawSource}" kann nicht geladen werden `
                         + `(erwartet: ${depPath}): ${(err as Error).message}`,
+                        { cause: err },
                     );
                 }
                 depEntry = { filePath: depPath, program: depProgram };

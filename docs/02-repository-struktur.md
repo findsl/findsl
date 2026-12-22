@@ -41,20 +41,25 @@ FinDSL/                                 ← npm-Workspace-Wurzel (privat)
 │   │   ├── tsconfig.json (composite) · langium-config.json · syntaxes/
 │   │   ├── test/                       (vitest; relativ zu src/)
 │   │   └── src/
+│   │       ├── index.ts   (öffentliche API: loadProject, check, generate)
+│   │       ├── project/   (Ziele auflösen, Dateien laden, Diagnosen)
 │   │       ├── language/  (Grammatik findsl.langium + generated/ +
 │   │       │               alle LSP-Provider, Validator, Type-Checker,
-│   │       │               Scope, Stdlib/builtins.json, import-path.ts)
+│   │       │               Scope, Stdlib/builtins.json, import-path.ts;
+│   │       │               darf docgen/papgen/server/project nicht
+│   │       │               importieren, prüft `npm run check:cycles`)
+│   │       ├── server/    (Kommandos des LSP-Servers: Testlauf, Doku)
 │   │       ├── interpret/ (Tree-Walker: values/interpreter/
 │   │       │               module-loader/pruefe …)
 │   │       ├── docgen/    (Doku-Generator: model/markdown/html/pdf/
-│   │       │               kopf/quelle/findsl-tokens — war „docs")
+│   │       │               kopf/findsl-tokens — war „docs")
 │   │       ├── codegen/   (Codegen-Pipeline: lower/ → ir/ → emit/
 │   │       │               Pretty-Printer → emit-java/emit-ts/emit-js;
 │   │       │               path-naming + eingebettete Java-/TS-Runtimes)
 │   │       └── papgen/    (PAP-Generator: model/mermaid/html — Programm-
 │   │                       ablaufpläne als Mermaid + self-contained HTML)
 │   ├── lsp/    @findsl/lsp — src/main.ts (LSP-Server-Entry → @findsl/core)
-│   ├── cli/    @findsl/cli — src/main.ts (bin `findsl`: parse/test/docgen)
+│   ├── cli/    @findsl/cli — src/main.ts (bin `findsl`) + commands/
 │   ├── web/    @findsl/web — Browser-Bundle (Langium-LSP-Worker +
 │   │            check/generate-API; Single Source → @findsl/core)
 │   ├── editor/ @findsl/editor — einbettbarer Monaco-Editor (mountFindsl-

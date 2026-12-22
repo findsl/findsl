@@ -10,7 +10,9 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
     CancellationTokenSource, createMessageConnection, StreamMessageReader, StreamMessageWriter,
     type MessageConnection,
@@ -22,8 +24,10 @@ const dist = join(repoRoot, 'packages', 'lsp', 'dist');
 const bundle = join(dist, 'findsl-lsp.cjs');
 const binary = join(dist, process.platform === 'win32' ? 'findsl-lsp.exe' : 'findsl-lsp');
 
-const URI_FIB = 'file:///tmp/findsl-lauf/fib.findsl';
-const URI_TEST = 'file:///tmp/findsl-lauf/fib.test.findsl';
+// Echte Pfade: unter Windows gehört ein Laufwerk dazu, sonst schlägt der Import fehl.
+const uriOf = (name: string) => pathToFileURL(join(tmpdir(), 'findsl-lauf', name)).href;
+const URI_FIB = uriOf('fib.findsl');
+const URI_TEST = uriOf('fib.test.findsl');
 const FIB = `fn Fib(n: Ganzzahl): Ganzzahl = wähle {
     falls n < 2 -> n
     sonst -> Fib(n - 1) + Fib(n - 2)

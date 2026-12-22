@@ -12,7 +12,7 @@
  * unverändert nutzbar). Browser-only.
  */
 
-import type { FindslEditorThemeSpec } from './index.js';
+import type { FindslEditorThemeSpec } from './theme.js';
 
 export interface ThemeFromCssVarsOptions {
     /** DOM-Attribut, das die Theme-Basis trägt. Default: `'data-theme'`. */

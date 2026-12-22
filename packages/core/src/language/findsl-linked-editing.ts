@@ -52,7 +52,7 @@ import {
     type Program,
 } from './generated/ast.js';
 import { resolveTargetForIdToken } from './findsl-definition.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices, LinkedEditingRangeProvider } from './findsl-services.js';
 
 /**
  * `wordPattern` für die Linked-Editing-Sitzung: ein FinDSL-Identifier inkl.
@@ -71,7 +71,7 @@ const WORD_PATTERN = '[A-Za-zäöüÄÖÜß_][A-Za-z0-9äöüÄÖÜß_]*';
  */
 const MAX_LINKED_RANGES = 1000;
 
-export class FindslLinkedEditingRangeProvider {
+export class FindslLinkedEditingRangeProvider implements LinkedEditingRangeProvider {
 
     protected readonly documents: LangiumDocuments;
     protected readonly grammarConfig: GrammarConfig;

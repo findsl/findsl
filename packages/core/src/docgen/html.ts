@@ -14,7 +14,7 @@ import MarkdownIt, { type MarkdownIt as MarkdownParser } from 'markdown-it';
 import type { DocModel } from './model.js';
 import { renderMarkdown, kopfMarkdown, slug, groupDecls } from './markdown.js';
 import { tokenizeFindsl } from './findsl-tokens.js';
-import { installMathRules, renderMathHtml } from './math.js';
+import { installMathRules, renderMathHtml } from '../language/math.js';
 import { KATEX_CSS } from './katex-assets.js';
 import type { DocKopf } from './kopf.js';
 

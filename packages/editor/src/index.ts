@@ -35,6 +35,9 @@ import findslLanguageConfig from '@findsl/web/language-configuration.json?raw';
 import type { CheckResult, EvalResult, GenerateOptions, GenerateResult, Target } from '@findsl/web';
 
 export type { CheckResult, EvalResult, GenerateOptions, GenerateResult, Target } from '@findsl/web';
+import type { FindslEditorTheme } from './theme.js';
+
+export type { FindslEditorTheme, FindslEditorThemeSpec } from './theme.js';
 export { themeFromCssVars, type ThemeFromCssVarsOptions } from './theme-css-vars.js';
 
 const LANGUAGE_ID = 'findsl';
@@ -55,21 +58,6 @@ const TESTFALL_RE = /^\s*testfall\b/;
 // ---------------------------------------------------------------------------
 // Öffentliche Typen
 // ---------------------------------------------------------------------------
-
-/** Logisches Editor-Theme. `'auto'` folgt `prefers-color-scheme`. */
-export type FindslEditorTheme = 'light' | 'dark' | 'auto' | FindslEditorThemeSpec;
-
-export interface FindslEditorThemeSpec {
-    base: 'light' | 'dark';
-    /**
-     * VS-Code-`colorCustomizations` als **sRGB-Hex** (`#rrggbb`) — KEIN oklch.
-     * Der Konsument liefert bereits aufgelöste Farben (Theme-Quelle bleibt
-     * beim Konsumenten). Beispiel: `{ "editor.background": "#fdfcfa" }`.
-     */
-    colorCustomizations?: Record<string, string>;
-    /** Überschreibt die Default-Regel `*.internal → italic`. */
-    semanticTokenColorCustomizations?: Record<string, unknown>;
-}
 
 export interface FindslEditorAppearance {
     /** Default: `"ui-monospace, monospace"`. */

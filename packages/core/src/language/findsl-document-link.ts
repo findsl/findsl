@@ -28,8 +28,8 @@ import {
 } from './generated/ast.js';
 import { findModuleInWorkspace } from './findsl-definition.js';
 import { programFilePath, resolveImportPath } from './import-path.js';
-import { parseQuelleRefs } from '../docgen/quelle.js';
-import type { FindslServices } from './findsl-module.js';
+import { parseQuelleRefs } from './quelle.js';
+import type { FindslServices } from './findsl-services.js';
 
 export class FindslDocumentLinkProvider implements DocumentLinkProvider {
 

@@ -86,7 +86,7 @@ import {
     type TypeContext,
     type TypeEnv,
 } from './findsl-types.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 // ---------------------------------------------------------------------------
 // Kontext-Klassifikation

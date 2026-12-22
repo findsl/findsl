@@ -18,7 +18,7 @@
  */
 
 import { buildPdfDoc } from '@findsl/core/docgen/pdf.js';
-import { ensureMathJax } from '@findsl/core/docgen/math.js';
+import { ensureMathJax } from '@findsl/core/language/math.js';
 import type { DocModel } from '@findsl/core/docgen/model.js';
 
 export async function pdfDocDefinition(model: DocModel, hasMath: boolean): Promise<string> {

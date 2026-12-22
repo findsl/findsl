@@ -66,7 +66,7 @@ describe.skipIf(!existsSync(CLI))('CLI: Ziele, Projektverzeichnis und Exit-Codes
         it('--root: Ziel liegt außerhalb oder Verzeichnis fehlt', () => {
             const outside = findsl('.', befehl, 'a/tests', '--root', 'a/src');
             expect(outside.status).toBe(1);
-            expect(outside.output).toContain('außerhalb von --root a/src');
+            expect(outside.output).toContain('Außerhalb des Projektverzeichnisses a/src');
             const missing = findsl('.', befehl, 'a', '--root', 'nixda');
             expect(missing.status).toBe(1);
             expect(missing.output).toContain('nixda');

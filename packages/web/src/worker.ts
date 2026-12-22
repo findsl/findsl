@@ -22,7 +22,7 @@ import {
     BrowserMessageWriter,
     createConnection,
 } from 'vscode-languageserver/browser';
-import { createFindslServices } from '@findsl/core/language/findsl-module.js';
+import { createFindslServerServices } from '@findsl/core/server/server-services.js';
 import { registerSelectionRangeHandler } from '@findsl/core/language/findsl-selection-range.js';
 import { registerLinkedEditingRangeHandler } from '@findsl/core/language/findsl-linked-editing.js';
 import { runCheck } from './check.js';
@@ -37,7 +37,7 @@ const connection = createConnection(
     new BrowserMessageWriter(self),
 );
 
-const { shared } = createFindslServices({ connection, ...EmptyFileSystem });
+const { shared } = createFindslServerServices({ connection, ...EmptyFileSystem });
 
 // Custom Requests auf derselben Connection (vor dem Listen via
 // startLanguageServer registrieren).

@@ -8,15 +8,15 @@
 import { describe, it, expect } from 'vitest';
 import { NodeFileSystem } from 'langium/node';
 import { URI } from 'langium';
-import { createFindslServices } from '../../src/language/findsl-module.js';
+import { createFindslServerServices } from '../../src/server/server-services.js';
 import { DiagnosticSeverity, type CodeLens } from 'vscode-languageserver';
 import type { PruefeReport } from '../../src/interpret/pruefe.js';
-import { buildPruefeDiagnostics } from '../../src/language/findsl-commands.js';
+import { buildPruefeDiagnostics } from '../../src/server/findsl-commands.js';
 import { LENS_RUN_COMMAND } from '../../src/language/findsl-codelens.js';
 import { isPruefeDecl, type Program, type PruefeDecl } from '../../src/language/generated/ast.js';
 
 async function setup(sources: Record<string, string>) {
-    const services = createFindslServices(NodeFileSystem);
+    const services = createFindslServerServices(NodeFileSystem);
     const docs = Object.entries(sources).map(([n, s]) =>
         services.Findsl.shared.workspace.LangiumDocumentFactory.fromString(
             s, URI.parse(`file:///${n}.findsl`),
@@ -88,7 +88,7 @@ prüfe "B" {
         // den Parse abgeschlossen hat. Der Provider muss intern auf
         // `DocumentState.Validated` warten und darf nicht stumm `[]`
         // zurückgeben.
-        const services = createFindslServices(NodeFileSystem);
+        const services = createFindslServerServices(NodeFileSystem);
         const src = `fn f(): Ganzzahl = 1
 prüfe "A" {
     testfall "x" { f() == 1 }
@@ -184,7 +184,7 @@ prüfe "Zweit" { testfall "y" { f() == 2 } }
 
     it('unbekannte URI → kein Report', async () => {
         await setup({ m: 'konst K: Euro = 1 als Euro\n' });
-        const services = createFindslServices(NodeFileSystem);
+        const services = createFindslServerServices(NodeFileSystem);
         const handler = services.shared.lsp.ExecuteCommandHandler!;
         const r = await handler.executeCommand('findsl.pruefe.run', ['file:///nope.findsl', 0]);
         expect(r).toBeUndefined();

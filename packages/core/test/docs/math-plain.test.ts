@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { texToPlain } from '../../src/docgen/math.js';
+import { texToPlain } from '../../src/language/math.js';
 
 describe('texToPlain — TeX → WinAnsi-sicherer Klartext', () => {
     it('\\text{…} wird zum reinen Inhalt', () => {

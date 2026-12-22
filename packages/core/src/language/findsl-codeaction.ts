@@ -55,7 +55,7 @@ import {
     findExportingModules,
     buildAddImportEdit,
 } from './findsl-auto-import.js';
-import type { FindslServices } from './findsl-module.js';
+import type { FindslServices } from './findsl-services.js';
 
 /** Deterministischer Code-Unit-Vergleich (locale-unabhängig → stabil über
  *  Umgebungen, wichtig für die Determinismus-/Idempotenz-Garantie). */

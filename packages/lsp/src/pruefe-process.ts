@@ -18,7 +18,7 @@ import { OperationCancelled } from 'langium';
 import { timeLimitMessage } from '@findsl/core/interpret/interpreter.js';
 import { errorReport, type PruefeReport } from '@findsl/core/interpret/pruefe.js';
 import type { PruefeJob, PruefeRunner } from '@findsl/core/interpret/pruefe-job.js';
-import { executePruefeJob } from '@findsl/core/language/pruefe-job-worker.js';
+import { executePruefeJob } from '@findsl/core/server/pruefe-job-worker.js';
 
 export const PRUEFE_FLAG = '--findsl-pruefe-lauf';
 

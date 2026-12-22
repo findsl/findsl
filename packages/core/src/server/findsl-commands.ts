@@ -17,7 +17,7 @@ import {
     type Diagnostic,
     type Range,
 } from 'vscode-languageserver';
-import { isPruefeDecl, type Program, type PruefeDecl } from './generated/ast.js';
+import { isPruefeDecl, type Program, type PruefeDecl } from '../language/generated/ast.js';
 import { withTimeLimit } from '../interpret/interpreter.js';
 import { getPruefeRunner, PRUEFE_TIMEOUT_DEFAULT_MS } from '../interpret/pruefe-job.js';
 import {
@@ -30,7 +30,7 @@ import { buildDocModelFromProgram } from '../docgen/model.js';
 import { renderMarkdown } from '../docgen/markdown.js';
 import { renderHtml } from '../docgen/html.js';
 import { deriveClassName } from '../codegen/path-naming.js';
-import { RUN_PRUEFE_COMMAND } from './findsl-codelens.js';
+import { RUN_PRUEFE_COMMAND } from '../language/findsl-codelens.js';
 
 /**
  * LSP-Command-Argumente kommen als JSON-`unknown[]` herein. Strings sicher

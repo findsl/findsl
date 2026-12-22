@@ -2,6 +2,17 @@
 
 > Teil des FinDSL-Projektkontexts — aus CLAUDE.md aufgeteilt. Gesamtindex: [../CLAUDE.md](../CLAUDE.md)
 
+**2026-12-22 · Öffentliche API, Schichten und Tests an den Rändern** —
+`@findsl/core` hat mit `src/index.ts` eine öffentliche API (`loadProject`,
+`check`, `generate`, #98). Der Codegen-Ablauf liegt in `codegen/generate.ts` und
+schreibt selbst keine Dateien, die CLI ist nach Befehlen aufgeteilt (#97).
+`language/` hängt nicht mehr von `docgen/` ab; `npm run check:cycles` verhindert
+zyklische Importe, auch reine Typ-Importe (#99). Neu sind Tests mit dem
+installierten `.vsix` in VS Code und mit dem Web-Editor in Chromium
+(`npm run test:e2e`), Tests der CLI-Befehle und Schwellen für die Abdeckung. Das
+Release testet das native LSP-Binary auf jeder Plattform (#100). Im Lockfile
+fehlte `dompurify`, deshalb ließ sich der Web-Editor im Repo nicht mit Vite bauen.
+
 **2026-12-22 · CLI, Konstanten und Testlauf im Editor** — `parse` und `test`
 laden Importe mit `../`, solange sie im Projektverzeichnis bleiben. Das ist
 `--root`, sonst das Arbeitsverzeichnis oder das Verzeichnis des Ziels (#88).
